@@ -91,6 +91,27 @@ export class FlowchartApp {
     }
 
     /**
+     * ショートカットマネージャーを設定
+     * @param {import('../managers/ShortcutManager.js').ShortcutManager} manager
+     */
+    setShortcutManager(manager) {
+        this.shortcutManager = manager;
+    }
+
+    /**
+     * 範囲選択・複数選択用の修飾キーが押下されているか判定します。
+     * @param {MouseEvent|PointerEvent} e
+     * @returns {boolean}
+     * @private
+     */
+    _isBoxSelectModifier(e) {
+        if (this.shortcutManager) {
+            return this.shortcutManager.isModifierMatch('flowchart:boxSelect', e);
+        }
+        return Boolean(e.ctrlKey || e.metaKey);
+    }
+
+    /**
      * フローチャートの初期化処理
      */
     init() {
@@ -560,7 +581,7 @@ export class FlowchartApp {
         // 図形クリック
         const shapeEl = target.closest('.shape');
         if (shapeEl) {
-            const isCtrl = e.ctrlKey || e.metaKey;
+            const isCtrl = this._isBoxSelectModifier(e);
             const shapeId = shapeEl.id;
 
             if (this.mode === 'select') {
@@ -594,7 +615,7 @@ export class FlowchartApp {
 
         // 接続線クリック
         if (target.tagName.toLowerCase() === 'path' || target.closest('path')) {
-            const isCtrl = e.ctrlKey || e.metaKey;
+            const isCtrl = this._isBoxSelectModifier(e);
             if (isCtrl && this.mode === 'select' && !this._locked) {
                 e.preventDefault();
                 this.shapeManager.startBoxSelection(e);
@@ -606,7 +627,7 @@ export class FlowchartApp {
 
         // 背景クリック
         e.preventDefault();
-        const isCtrl = e.ctrlKey || e.metaKey;
+        const isCtrl = this._isBoxSelectModifier(e);
         if (isCtrl && this.mode === 'select' && !this._locked) {
             this.shapeManager.startBoxSelection(e);
             return;

@@ -80,12 +80,12 @@
 .flowchart-toolbar {
     position: absolute;
     background-color: transparent;
-    padding: 8px 12px 8px 48px;
+    padding: 8px 12px 8px 56px;
     display: flex;
-    gap: 8px;
+    gap: 6px;
     z-index: 50;
     width: -webkit-fill-available;
-    transition: all 0.2s;
+    transition: padding-left 0.3s ease, all 0.2s;
 }
 
 /* フローチャートトグルボタン（独立） */
@@ -94,22 +94,23 @@
     top: 8px;
     left: 12px;
     z-index: 200;
-    width: 26px;
-    height: 26px;
+    width: 30px;
+    height: 30px;
     background-color: var(--surface-color);
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    padding: 2px;
+    border: 0px solid var(--border-color);
+    border-radius: 6px;
+    padding: 3px;
     display: flex;
     align-items: center;
     justify-content: center;
     cursor: pointer;
-    transition: all 0.2s;
+    color: var(--text-muted);
+    transition: left 0.3s ease, background-color 0.15s, border-color 0.15s, color 0.15s;
 }
 
 .flowchart-toggle-btn:hover {
-    background-color: var(--bg-color);
-    border-color: var(--primary-color);
+    background-color: var(--surface-hover);
+    border: 1px solid var(--primary-color);
     color: var(--primary-color);
 }
 
@@ -117,7 +118,14 @@
     width: 20px;
     height: 20px;
     fill: currentColor;
-    color: var(--flowchart-muted-color);
+}
+
+#sidebar.collapsed~#main-content .flowchart-toggle-btn {
+    left: 52px;
+}
+
+#sidebar.collapsed~#main-content .flowchart-toolbar {
+    padding-left: 92px;
 }
 
 .flowchart-toolbar:hover {
@@ -126,6 +134,8 @@
 
 .mode-btn {
     background: transparent;
+    width: 30px;
+    height: 30px;
     border: 1px solid transparent;
     border-radius: 6px;
     padding: 2px;
@@ -216,7 +226,6 @@
     padding: 4px;
     min-width: 100px;
     text-align: center;
-    box-shadow: 0 2px 4px rgba(0, 0, 0, 0.05);
     cursor: move;
     user-select: none;
     font-size: var(--editor-font-size);
@@ -520,120 +529,248 @@
 }
 
 /* ============================================
-   コンテキストメニュー
+   フローチャート フローティングメニュー
    ============================================ */
 .context-menu {
     position: fixed;
     background-color: var(--surface-color);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
+    border-radius: 12px;
+    box-shadow: 0 10px 15px -3px var(--shadow-heavy), 0 4px 6px -2px var(--shadow-color);
+    padding: 4px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
     z-index: 1000;
-    min-width: 180px;
-    padding: 4px 0;
+    transition: opacity 0.2s, transform 0.2s;
+    user-select: none;
+    box-sizing: border-box;
 }
 
 .context-menu.hidden {
     display: none;
+    opacity: 0;
+    pointer-events: none;
 }
 
-.context-menu-item {
-    padding: 8px 16px;
-    cursor: pointer;
-    font-size: 14px;
-    color: var(--text-color);
-    transition: background-color 0.2s;
-}
-
-.context-menu-item:hover {
-    background-color: var(--surface-hover);
-}
-
-.context-menu-item.delete {
-    color: var(--danger-color);
-}
-
-.context-menu-item.delete:hover {
-    background-color: var(--danger-bg);
-}
-
-.context-menu-separator {
-    height: 1px;
-    background-color: var(--border-color);
-    margin: 4px 0;
-}
-
-/* コンテキストメニュー - セクション */
+/* ツールバーセクション / グループ */
 .context-menu-section {
-    padding: 8px 12px;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0;
+    margin: 0;
 }
 
 .context-menu-section.hidden {
     display: none;
 }
 
-.context-menu-title {
-    font-size: 11px;
-    font-weight: 600;
-    color: var(--flowchart-muted-color);
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    margin-bottom: 8px;
-}
-
-/* コンテキストメニュー - フォーム */
-.context-menu-form {
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-}
-
-.context-menu-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 8px;
-}
-
-.context-menu-row label {
-    font-size: 13px;
-    color: var(--text-color);
+/* ツールバーセパレーター */
+.context-menu-separator {
+    width: 1px;
+    height: 20px;
+    background-color: var(--border-color);
+    margin: 0 4px;
     flex-shrink: 0;
 }
 
-.context-menu-row input[type="color"] {
-    width: 32px;
-    height: 24px;
-    padding: 0;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
-    cursor: pointer;
-    background: transparent;
+.context-menu-separator.hidden {
+    display: none;
 }
 
-.context-menu-row input[type="text"] {
-    flex: 1;
-    padding: 4px 8px;
-    font-size: 13px;
-    border: 1px solid var(--border-color);
+/* アイコンボタン基本スタイル */
+.ctx-icon-btn {
+    background: transparent;
+    border: none;
     border-radius: 4px;
-    background-color: var(--surface-color);
+    padding: 2px;
+    cursor: pointer;
+    color: var(--text-color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    transition: background-color 0.2s, color 0.2s;
+    flex-shrink: 0;
+    min-width: 24px;
+    min-height: 24px;
+    box-sizing: border-box;
+}
+
+.ctx-icon-btn:hover:not(:disabled) {
+    background-color: var(--surface-hover);
     color: var(--text-color);
 }
 
-.context-menu-row input[type="text"]::placeholder {
+.ctx-icon-btn.active {
+    background-color: var(--editor-primary-hover);
+    color: var(--primary-color);
+}
+
+.ctx-icon-btn:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+}
+
+.ctx-icon-btn svg {
+    display: block;
+    pointer-events: none;
+}
+
+/* カラーボタン */
+.ctx-color-btn {
+    position: relative;
+}
+
+/* ノード背景色: 未設定時はvar(--surface-color)（テーマ自動連動） */
+#ctx-shape-bg,
+#ctx-overlay-bg {
+    background-color: var(--swatch-color, var(--surface-color));
+    border-radius: 4px;
+}
+
+/* ノード枠線色: 未設定時はvar(--border-color)（テーマ自動連動） */
+#ctx-shape-border,
+#ctx-overlay-border {
+    border: 2px solid var(--swatch-color, var(--border-color));
+    border-radius: 4px;
+    box-sizing: border-box;
+    padding: 0;
+}
+
+/* ノード文字色: 未設定時はvar(--text-color)（テーマ自動連動） */
+#ctx-shape-text,
+#ctx-overlay-text {
+    color: var(--swatch-color, var(--text-color));
+}
+
+/* フローチャート線色 */
+#ctx-connection-color {
+    color: var(--swatch-color, var(--flowchart-connection-color, #94a3b8));
+}
+
+/* 危険アクションボタン (非表示・削除) */
+.ctx-icon-btn.btn-danger-hover:hover:not(:disabled) {
+    background-color: var(--danger-bg);
+    color: var(--danger-color);
+}
+
+/* 整列・サイズ調整ボタングループ */
+.context-menu-btn-group {
+    display: inline-flex;
+    align-items: center;
+    background-color: var(--surface-hover);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    padding: 2px;
+    gap: 2px;
+    flex-shrink: 0;
+}
+
+/* インライン入力 (接続線ラベル等) */
+.context-menu-input {
+    border: 1px solid var(--border-color);
+    border-radius: 4px;
+    padding: 4px 8px;
+    font-size: 14px;
+    color: var(--text-color);
+    background-color: var(--surface-hover);
+    outline: none;
+    width: 96px;
+    height: 28px;
+    box-sizing: border-box;
+    transition: border-color 0.15s, background-color 0.15s;
+}
+
+.context-menu-input:focus {
+    border-color: var(--primary-color);
+    background-color: var(--surface-color);
+}
+
+.context-menu-input::placeholder {
     color: var(--flowchart-light-color);
 }
 
-.context-menu-row select {
-    flex: 1;
-    padding: 4px 8px;
-    font-size: 13px;
-    border: 1px solid var(--border-color);
-    border-radius: 4px;
+/* ドロップダウンコンテナとメニュー */
+.context-menu .dropdown-container {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+}
+
+.context-menu .dropdown-container.hidden {
+    display: none;
+}
+
+.context-menu .dropdown-trigger {
+    display: inline-flex;
+    height: 32px;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    padding: 2px;
+}
+
+.context-menu .dropdown-menu {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    min-width: 140px;
     background-color: var(--surface-color);
-    color: var(--text-color);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    box-shadow: 0 4px 12px var(--shadow-heavy);
+    padding: 4px;
+    margin-top: 4px;
+    display: none;
+    flex-direction: column;
+    z-index: 1010;
+    overflow: visible;
+}
+
+.context-menu .dropdown-menu.show {
+    display: flex;
+}
+
+.context-menu .dropdown-item {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    padding: 2px;
+    border: none;
+    background: none;
     cursor: pointer;
+    text-align: left;
+    font-size: 14px;
+    color: var(--text-color);
+    border-radius: 4px;
+    transition: background-color 0.1s;
+    box-sizing: border-box;
+    white-space: nowrap;
+}
+
+.context-menu .dropdown-item:hover {
+    background-color: var(--surface-hover);
+}
+
+.context-menu .dropdown-item.active {
+    background-color: color-mix(in srgb, var(--primary-color) 15%, transparent);
+    color: var(--primary-color);
+}
+
+.context-menu .dropdown-item svg {
+    width: 20px;
+    height: 20px;
+    display: block;
+    pointer-events: none;
+    flex-shrink: 0;
+}
+
+.context-menu .dropdown-item span {
+    flex-grow: 1;
 }
 
 /* ============================================
@@ -857,4 +994,4 @@ body.locked .toolbar-separator {
     box-sizing: border-box;
     display: none;
     user-select: none;
-}
+}

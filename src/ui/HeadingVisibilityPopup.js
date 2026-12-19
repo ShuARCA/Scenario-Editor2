@@ -16,6 +16,9 @@ const LAYER_VISIBILITY_ICONS = {
     hidden: `<svg xmlns="http://www.w3.org/2000/svg" height="24px" viewBox="0 -960 960 960" width="24px" fill="currentColor"><path d="M792-56 624-222q-35 11-70.5 16.5T480-200q-151 0-269-83.5T40-500q21-53 53-98.5t73-81.5L56-792l56-56 736 736-56 56ZM480-320q11 0 20.5-1t20.5-4L305-541q-3 11-4 20.5t-1 20.5q0 75 52.5 127.5T480-320Zm292 18L645-428q7-17 11-34.5t4-37.5q0-75-52.5-127.5T480-680q-20 0-37.5 4T408-664L306-766q41-17 84-25.5t90-8.5q151 0 269 83.5T920-500q-23 59-60.5 109.5T772-302ZM587-486 467-606q28-5 51.5 4.5T559-574q17 18 24.5 41.5T587-486Z"/></svg>`
 };
 
+/** レイヤー管理モードの画面幅レスポンシブしきい値（px） */
+export const LAYER_RESPONSIVE_BREAKPOINT = 640;
+
 /**
  * フローティングメニューと同一のH1〜H4見出しSVGアイコン
  */
@@ -43,6 +46,7 @@ export class HeadingVisibilityPopup {
         // DOM参照
         this.sidebar = document.getElementById('sidebar');
         this.triggerBtn = document.getElementById('outline-layer-mgr-btn');
+        this.columnsHeader = document.getElementById('layer-columns-header');
         this.toolbar = document.getElementById('outline-layer-toolbar');
         this.batchSection = document.getElementById('layer-batch-section');
         this.batchHeader = document.getElementById('layer-batch-header');
@@ -50,9 +54,15 @@ export class HeadingVisibilityPopup {
         this.batchList = document.getElementById('layer-batch-list');
 
         this.isOpen = false;
-        this.isBatchCollapsed = false;
+        this.isBatchCollapsed = true;
         this.savedSidebarWidth = null;
         this._locked = false;
+
+        this._onResize = () => {
+            if (this.isOpen) {
+                this._updateLayerSidebarWidth();
+            }
+        };
 
         // OutlineManagerにフローチャート参照を登録
         if (this.outlineManager && this.flowchartApp) {
@@ -93,12 +103,17 @@ export class HeadingVisibilityPopup {
             });
         }
         if (this.batchToggle) {
-            this.batchToggle.innerHTML = TOGGLE_ICONS.expanded;
-            this.batchToggle.title = '一括操作を折りたたむ';
+            this.batchToggle.innerHTML = this.isBatchCollapsed
+                ? TOGGLE_ICONS.collapsed
+                : TOGGLE_ICONS.expanded;
+            this.batchToggle.title = this.isBatchCollapsed ? '一括操作を展開' : '一括操作を折りたたむ';
             this.batchToggle.addEventListener('click', (e) => {
                 e.stopPropagation();
                 this._toggleBatchSection();
             });
+        }
+        if (this.batchList) {
+            this.batchList.classList.toggle('collapsed', this.isBatchCollapsed);
         }
 
         // Escキーで閉じる
@@ -192,7 +207,7 @@ export class HeadingVisibilityPopup {
     }
 
     /**
-     * レイヤー管理モードを開始します（サイドバーを400pxに拡張）。
+     * レイヤー管理モードを開始します（狭小画面時は100%、通常時は400pxに拡張）。
      */
     open() {
         if (this._locked || !this.sidebar) return;
@@ -203,16 +218,22 @@ export class HeadingVisibilityPopup {
             (this.sidebar.offsetWidth ? `${this.sidebar.offsetWidth}px` : '250px');
         this.savedSidebarWidth = computedWidth;
 
-        // 2. サイドバーを400pxに拡張し、クラスを付与
+        // 2. サイドバーを拡張し、クラスを付与
         this.sidebar.classList.add('sidebar-layer-mode');
-        this.sidebar.style.setProperty('--sidebar-width', '400px');
+        this._updateLayerSidebarWidth();
+
+        // 画面幅リサイズ時に幅を動的同期
+        window.addEventListener('resize', this._onResize);
 
         if (this.triggerBtn) {
             this.triggerBtn.classList.add('active');
             this.triggerBtn.title = 'レイヤー管理モードを終了 (幅を復元)';
         }
 
-        // 3. 上部ツールバーを表示
+        // 3. 列ヘッダーおよび上部ツールバーを表示
+        if (this.columnsHeader) {
+            this.columnsHeader.classList.remove('hidden');
+        }
         if (this.toolbar) {
             this.toolbar.classList.remove('hidden');
         }
@@ -233,6 +254,9 @@ export class HeadingVisibilityPopup {
         if (!this.sidebar) return;
         this.isOpen = false;
 
+        // リサイズリスナーを解除
+        window.removeEventListener('resize', this._onResize);
+
         // 1. サイドバーからクラスを除去し、保存した幅を復元
         this.sidebar.classList.remove('sidebar-layer-mode');
         if (this.savedSidebarWidth) {
@@ -244,7 +268,10 @@ export class HeadingVisibilityPopup {
             this.triggerBtn.title = '表示・レイヤー管理';
         }
 
-        // 2. 上部ツールバーを非表示
+        // 2. 列ヘッダーおよび上部ツールバーを非表示
+        if (this.columnsHeader) {
+            this.columnsHeader.classList.add('hidden');
+        }
         if (this.toolbar) {
             this.toolbar.classList.add('hidden');
         }
@@ -257,6 +284,26 @@ export class HeadingVisibilityPopup {
     }
 
     /**
+     * ウィンドウ幅に応じてレイヤー管理モードのサイドバー幅（640px以下は100%、超は400px）を適用します。
+     * @private
+     */
+    _updateLayerSidebarWidth() {
+        if (!this.sidebar || !this.isOpen) return;
+        const isNarrow = typeof window !== 'undefined' && window.innerWidth <= LAYER_RESPONSIVE_BREAKPOINT;
+        this.sidebar.style.setProperty('--sidebar-width', isNarrow ? '100%' : '400px');
+    }
+
+    /**
+     * リソースを解放します。
+     */
+    destroy() {
+        if (this.isOpen) {
+            this.close();
+        }
+        window.removeEventListener('resize', this._onResize);
+    }
+
+    /**
      * レベル別一括切り替え行（H1〜H4）を描画します。
      * 各見出しと同じ見た目（.outline-item-row）で縦に並べ、
      * 右側のコントロール部（.outline-layer-controls）を下の見出し項目と全く同一の列で配置します。
@@ -265,6 +312,7 @@ export class HeadingVisibilityPopup {
     _renderLevelToolbar() {
         if (!this.batchList || !this.outlineManager) return;
         this.batchList.innerHTML = '';
+        this.batchList.classList.toggle('collapsed', this.isBatchCollapsed);
 
         // トグルアイコンの初期化/同期
         if (this.batchToggle) {

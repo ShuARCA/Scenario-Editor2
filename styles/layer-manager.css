@@ -22,34 +22,27 @@
 .sidebar-section-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  margin-bottom: 6px;
-  padding: 0 4px;
-  height: 24px;
-}
-
-.sidebar-section-header h3 {
-  margin: 0 !important;
-  font-size: 11px;
-  font-weight: 700;
-  text-transform: uppercase;
-  color: var(--text-muted);
-  letter-spacing: 0.08em;
+  justify-content: flex-end;
+  height: 46px;
+  padding: 8px 12px;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  z-index: 100;
 }
 
 .sidebar-action-btn {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  width: 26px;
-  height: 26px;
-  border-radius: 4px;
+  width: 30px;
+  height: 30px;
+  border-radius: 6px;
   display: flex;
   align-items: center;
   justify-content: center;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
-  padding: 0;
+  padding: 3px;
 }
 
 .sidebar-action-btn:hover {
@@ -70,8 +63,8 @@
 }
 
 .sidebar-action-btn .icon {
-  width: 15px;
-  height: 15px;
+  width: 18px;
+  height: 18px;
 }
 
 /* --------------------------------------------------------------------------
@@ -94,7 +87,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  padding: 8px 0;
+  padding: 4px 0 8px 0;
   animation: layerToolbarSlideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -116,20 +109,29 @@
 
 /* --------------------------------------------------------------------------
    列ヘッダー（項目、目次、ノード）
-   下のコントロール列（.outline-layer-controls）と幅・間隔を完全同期
+   スクロール領域外に固定配置し、下のコントロール列（.outline-layer-controls）と幅・間隔を完全同期
    -------------------------------------------------------------------------- */
 .layer-columns-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 4px 6px;
+  padding: 6px 14px;
   font-size: 11px;
   font-weight: 600;
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.05em;
   user-select: none;
+  background-color: var(--surface-color);
   border-bottom: 1px solid var(--border-color);
+  flex-shrink: 0;
+  box-sizing: border-box;
+  z-index: 10;
+  animation: layerToolbarSlideDown 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.layer-columns-header.hidden {
+  display: none !important;
 }
 
 .layer-columns-header .col-title {
@@ -380,4 +382,28 @@
    -------------------------------------------------------------------------- */
 body.locked #outline-layer-mgr-btn {
   display: none !important;
+}
+
+/* --------------------------------------------------------------------------
+   レスポンシブ対応: 狭小画面（640px以下）での画面幅リサイズ（全幅表示）
+   一定幅以下では固定幅（400px）ではなく画面幅に揃え、リサイズバーを無効化
+   -------------------------------------------------------------------------- */
+@media (max-width: 640px) {
+  :root {
+    --layer-sidebar-width: 100%;
+  }
+
+  #sidebar.sidebar-layer-mode {
+    --sidebar-width: 100% !important;
+    width: 100% !important;
+    min-width: 100% !important;
+    max-width: 100% !important;
+    border-right: none;
+  }
+
+  /* 画面幅表示中はリサイズバーを非表示・操作不可とする */
+  #sidebar.sidebar-layer-mode #resizer {
+    display: none !important;
+    pointer-events: none !important;
+  }
 }

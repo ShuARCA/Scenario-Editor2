@@ -7,6 +7,8 @@
  */
 
 import { ColorPicker } from '../ui/ColorPicker.js';
+import { AlignmentHelper } from './AlignmentHelper.js';
+
 
 /**
  * コンテキストメニュー管理クラス
@@ -33,6 +35,10 @@ export class ContextMenuManager {
         // DOM参照 (setupContextMenuで初期化)
         this.contextMenu = null;
         this.ctxShapeSection = null;
+        this.ctxShapeAlignSection = null;
+        this.ctxShapeAlignSeparator = null;
+        this.ctxDistributeHBtn = null;
+        this.ctxDistributeVBtn = null;
         this.ctxConnectionSection = null;
         this.ctxOverlaySection = null;
         this.ctxShapeBg = null;
@@ -73,6 +79,10 @@ export class ContextMenuManager {
         // DOM要素の取得
         this.contextMenu = document.getElementById('flowchart-context-menu');
         this.ctxShapeSection = document.getElementById('shape-edit-section');
+        this.ctxShapeAlignSection = document.getElementById('shape-align-section');
+        this.ctxShapeAlignSeparator = document.getElementById('shape-align-separator');
+        this.ctxDistributeHBtn = document.getElementById('ctx-distribute-h-btn');
+        this.ctxDistributeVBtn = document.getElementById('ctx-distribute-v-btn');
         this.ctxConnectionSection = document.getElementById('connection-edit-section');
         this.ctxOverlaySection = document.getElementById('overlay-edit-section');
         this.ctxShapeBg = document.getElementById('ctx-shape-bg');
@@ -128,11 +138,18 @@ export class ContextMenuManager {
 
         // メニュークリック
         this.contextMenu.addEventListener('click', (e) => {
-            const item = e.target.closest('.context-menu-item');
-            if (item) {
-                const action = item.dataset.action;
-                this.handleContextMenuAction(action);
-                this.hideContextMenu();
+            const actionBtn = e.target.closest('[data-action]');
+            if (actionBtn && !actionBtn.disabled) {
+                const action = actionBtn.dataset.action;
+                const isAlignmentAction = /^(align-|match-|distribute-)/.test(action);
+                if (isAlignmentAction) {
+                    this.handleAlignmentAction(action);
+                    return;
+                } else {
+                    this.handleContextMenuAction(action);
+                    this.hideContextMenu();
+                    return;
+                }
             }
         });
 
@@ -150,6 +167,9 @@ export class ContextMenuManager {
         };
         document.addEventListener('pointerdown', closeMenuOnOutside);
         document.addEventListener('mousedown', closeMenuOnOutside);
+
+        // カスタムドロップダウン (形状、線種、矢印、グループ表示モード)
+        this._setupCustomDropdowns();
 
         // シェイプスタイル入力 (スウォッチクリックイベント)
         this._setupShapeStyleInputs();
@@ -181,7 +201,7 @@ export class ContextMenuManager {
         // すべてのセクションを一旦非表示にリセット
         this._hideAllSections();
 
-        const separator = this.contextMenu.querySelector('.context-menu-separator');
+        const separator = this.contextMenu.querySelector('#ctx-bottom-separator') || this.contextMenu.querySelector('.context-menu-separator:not(#shape-align-separator)');
         const deleteItem = this.contextMenu.querySelector('.context-menu-item.delete');
         const hideItem = this.contextMenu.querySelector('#ctx-shape-hide-item');
 
@@ -205,10 +225,22 @@ export class ContextMenuManager {
         }
 
         // 画面はみ出し防止のための簡単な調整（必要に応じて実装）
-
         this.contextMenu.style.left = `${x}px`;
         this.contextMenu.style.top = `${y}px`;
         this.contextMenu.classList.remove('hidden');
+
+        // ビューポート端へのはみ出し防止
+        if (typeof window !== 'undefined' && this.contextMenu.getBoundingClientRect) {
+            const rect = this.contextMenu.getBoundingClientRect();
+            if (rect.right > window.innerWidth) {
+                const adjustedLeft = Math.max(10, window.innerWidth - rect.width - 10);
+                this.contextMenu.style.left = `${adjustedLeft}px`;
+            }
+            if (rect.bottom > window.innerHeight) {
+                const adjustedTop = Math.max(10, window.innerHeight - rect.height - 10);
+                this.contextMenu.style.top = `${adjustedTop}px`;
+            }
+        }
     }
 
     /**
@@ -217,6 +249,7 @@ export class ContextMenuManager {
     hideContextMenu() {
         if (this.contextMenu) {
             this.contextMenu.classList.add('hidden');
+            this.contextMenu.querySelectorAll('.dropdown-menu.show').forEach(m => m.classList.remove('show'));
         }
         this._hideAllSections();
         this._closeColorPicker();
@@ -237,11 +270,11 @@ export class ContextMenuManager {
      * @private
      */
     _getTargetShapes() {
-        const selectedShapes = this.app.getSelectedShapes ? this.app.getSelectedShapes() : [];
+        const selectedShapes = (this.app.getSelectedShapes ? this.app.getSelectedShapes() : []) || [];
         if (selectedShapes.length > 0 && selectedShapes.some(s => s.id === this.selectedShapeForContext)) {
             return selectedShapes;
         }
-        if (this.selectedShapeForContext) {
+        if (this.selectedShapeForContext && this.app.shapes) {
             const single = this.app.shapes.get(this.selectedShapeForContext);
             return single ? [single] : [];
         }
@@ -257,7 +290,7 @@ export class ContextMenuManager {
      * @private
      */
     _getTargetConnections() {
-        const interConns = this.app.connectionManager?.getSelectedInterConnectingConnections?.() || [];
+        const interConns = (this.app.connectionManager?.getSelectedInterConnectingConnections?.() || []) || [];
         if (interConns.length > 0 && interConns.some(c => c.id === this.selectedConnectionForContext)) {
             return interConns;
         }
@@ -266,6 +299,18 @@ export class ContextMenuManager {
             return single ? [single] : [];
         }
         return [];
+    }
+
+    /**
+     * 整列・サイズ調整アクションを処理します。
+     * 
+     * @param {string} action - 'align-left' | 'align-center-h' | 'align-right' | 'align-top' | 'align-center-v' | 'align-bottom' | 'match-width' | 'match-height' | 'distribute-h' | 'distribute-v'
+     */
+    handleAlignmentAction(action) {
+        const targetShapes = this._getTargetShapes();
+        if (!targetShapes || targetShapes.length < 2) return;
+        const refShape = this.selectedShapeForContext ? this.app.shapes.get(this.selectedShapeForContext) : null;
+        AlignmentHelper.applyAlignment(action, targetShapes, refShape, this.app);
     }
 
     /**
@@ -361,9 +406,8 @@ export class ContextMenuManager {
             color: initialColor,
             hasAlpha: hasAlpha,
             onChange: (hex) => {
-                // スウォッチ自体の色も更新
-                targetEl.style.setProperty('--swatch-color', hex);
-                targetEl.dataset.color = hex;
+                // スウォッチ自体の色およびSVGへの反映を更新
+                this._updateSwatch(targetEl, hex);
                 onChange(hex);
             }
         });
@@ -405,6 +449,8 @@ export class ContextMenuManager {
      * @private
      */
     _hideAllSections() {
+        if (this.ctxShapeAlignSection) this.ctxShapeAlignSection.classList.add('hidden');
+        if (this.ctxShapeAlignSeparator) this.ctxShapeAlignSeparator.classList.add('hidden');
         if (this.ctxShapeSection) this.ctxShapeSection.classList.add('hidden');
         if (this.ctxConnectionSection) this.ctxConnectionSection.classList.add('hidden');
         if (this.ctxOverlaySection) this.ctxOverlaySection.classList.add('hidden');
@@ -442,13 +488,35 @@ export class ContextMenuManager {
     _showShapeSection() {
         if (this.ctxShapeSection) this.ctxShapeSection.classList.remove('hidden');
 
+        // 複数選択時は整列・サイズ調整セクションを表示
+        const targetShapes = this._getTargetShapes();
+        const isMulti = targetShapes.length >= 2;
+        if (this.ctxShapeAlignSection) {
+            this.ctxShapeAlignSection.classList.toggle('hidden', !isMulti);
+        }
+        if (this.ctxShapeAlignSeparator) {
+            this.ctxShapeAlignSeparator.classList.toggle('hidden', !isMulti);
+        }
+        if (isMulti) {
+            // 3ノード以上で等間隔配置ボタンを活性化
+            const canDistribute = targetShapes.length >= 3;
+            if (this.ctxDistributeHBtn) this.ctxDistributeHBtn.disabled = !canDistribute;
+            if (this.ctxDistributeVBtn) this.ctxDistributeVBtn.disabled = !canDistribute;
+        }
+
         const shape = this.app.shapes.get(this.selectedShapeForContext);
         if (shape) {
-            this._updateSwatch(this.ctxShapeBg, shape.backgroundColor || '#ffffff');
-            this._updateSwatch(this.ctxShapeBorder, shape.borderColor || '#cbd5e1');
-            this._updateSwatch(this.ctxShapeText, shape.color || '#334155');
+            // カスタム色が指定されていればその色、未指定（デフォルト）時はnullを渡してCSS変数フォールバック
+            this._updateSwatch(this.ctxShapeBg, shape.backgroundColor || null);
+            this._updateSwatch(this.ctxShapeBorder, shape.borderColor || null);
+            this._updateSwatch(this.ctxShapeText, shape.color || null);
             if (this.ctxShapeType) {
-                this.ctxShapeType.value = shape.type || 'rounded';
+                const shapeTypeVal = shape.type || 'rounded';
+                this.ctxShapeType.value = shapeTypeVal;
+                const shapeContainer = this.contextMenu.querySelector('#ctx-shape-type-container');
+                if (shapeContainer) {
+                    this._updateDropdownTriggerIcon(shapeContainer, shapeTypeVal);
+                }
             }
 
             // グループ親ノードの場合のみグループモード切替を表示（複数選択時は選択対象のいずれかが親なら表示）
@@ -458,7 +526,11 @@ export class ContextMenuManager {
                 this.ctxGroupModeRow.classList.toggle('hidden', !isGroupParent);
             }
             if (this.ctxGroupMode) {
-                this.ctxGroupMode.value = shape.groupMode || 'inline';
+                const groupModeVal = shape.groupMode || 'inline';
+                this.ctxGroupMode.value = groupModeVal;
+                if (this.ctxGroupModeRow) {
+                    this._updateDropdownTriggerIcon(this.ctxGroupModeRow, groupModeVal);
+                }
             }
         }
     }
@@ -473,13 +545,23 @@ export class ContextMenuManager {
 
         const conn = this.app.connections.find(c => c.id === this.selectedConnectionForContext);
         if (this.ctxConnectionStyle) {
-            this.ctxConnectionStyle.value = conn?.style?.type || 'solid';
+            const styleVal = conn?.style?.type || 'solid';
+            this.ctxConnectionStyle.value = styleVal;
+            const styleContainer = this.contextMenu.querySelector('#ctx-conn-style-container');
+            if (styleContainer) {
+                this._updateDropdownTriggerIcon(styleContainer, styleVal);
+            }
         }
         if (this.ctxConnectionArrow) {
-            this.ctxConnectionArrow.value = conn?.style?.arrow || 'end';
+            const arrowVal = conn?.style?.arrow || 'end';
+            this.ctxConnectionArrow.value = arrowVal;
+            const arrowContainer = this.contextMenu.querySelector('#ctx-conn-arrow-container');
+            if (arrowContainer) {
+                this._updateDropdownTriggerIcon(arrowContainer, arrowVal);
+            }
         }
         if (this.ctxConnectionColor) {
-            this._updateSwatch(this.ctxConnectionColor, conn?.style?.color || '#94a3b8');
+            this._updateSwatch(this.ctxConnectionColor, conn?.style?.color || null);
         }
         if (this.ctxConnectionLabel) {
             this.ctxConnectionLabel.value = conn?.style?.label || '';
@@ -540,8 +622,176 @@ export class ContextMenuManager {
      */
     _updateSwatch(el, color) {
         if (!el) return;
-        el.style.setProperty('--swatch-color', color);
-        el.dataset.color = color;
+
+        if (color) {
+            el.style.setProperty('--swatch-color', color);
+            el.dataset.color = color;
+        } else {
+            el.style.removeProperty('--swatch-color');
+            delete el.dataset.color;
+        }
+
+        // SVGそのものは変更せず、ボタン要素にスタイルを適用（未指定時はインラインスタイルを消してCSS変数に委ねる）
+        const id = el.id;
+        if (id === 'ctx-shape-bg' || id === 'ctx-overlay-bg') {
+            el.style.backgroundColor = color || '';
+        } else if (id === 'ctx-shape-border' || id === 'ctx-overlay-border') {
+            el.style.borderColor = color || '';
+        } else if (id === 'ctx-shape-text' || id === 'ctx-overlay-text' || id === 'ctx-connection-color') {
+            el.style.color = color || '';
+        }
+    }
+
+    /**
+     * カラーピッカー表示時の初期色を解決します。
+     * 未指定の場合は、対象ノード要素の計算スタイルまたはルートのCSS変数から現在のテーマの実色を取得します。
+     * @private
+     */
+    _resolvePickerColor(el, prop, fallbackHex) {
+        if (el && el.dataset.color) {
+            return el.dataset.color;
+        }
+        const shape = this.selectedShapeForContext ? this.app.shapes.get(this.selectedShapeForContext) : null;
+        if (shape && shape[prop]) {
+            return shape[prop];
+        }
+        if (shape && shape.element) {
+            const computed = window.getComputedStyle(shape.element);
+            if (prop === 'backgroundColor') {
+                const bg = computed.backgroundColor;
+                if (bg && bg !== 'transparent' && bg !== 'rgba(0, 0, 0, 0)') {
+                    const hex = this._colorToHex(bg);
+                    if (hex) return hex;
+                }
+            } else if (prop === 'borderColor') {
+                const border = computed.borderColor;
+                if (border && border !== 'transparent' && border !== 'rgba(0, 0, 0, 0)') {
+                    const hex = this._colorToHex(border);
+                    if (hex) return hex;
+                }
+            } else if (prop === 'color') {
+                const text = computed.color;
+                if (text && text !== 'transparent') {
+                    const hex = this._colorToHex(text);
+                    if (hex) return hex;
+                }
+            }
+        }
+        if (typeof window !== 'undefined' && document.documentElement) {
+            const rootComputed = window.getComputedStyle(document.documentElement);
+            if (prop === 'backgroundColor') {
+                const val = rootComputed.getPropertyValue('--surface-color').trim();
+                const hex = this._colorToHex(val);
+                if (hex) return hex;
+            } else if (prop === 'borderColor') {
+                const val = rootComputed.getPropertyValue('--border-color').trim();
+                const hex = this._colorToHex(val);
+                if (hex) return hex;
+            } else if (prop === 'color') {
+                const val = rootComputed.getPropertyValue('--text-color').trim();
+                const hex = this._colorToHex(val);
+                if (hex) return hex;
+            }
+        }
+        return fallbackHex;
+    }
+
+    /**
+     * カスタムドロップダウンメニューをセットアップします。
+     * @private
+     */
+    _setupCustomDropdowns() {
+        if (!this.contextMenu) return;
+
+        // トリガークリックで開閉
+        const triggers = this.contextMenu.querySelectorAll('.dropdown-trigger');
+        triggers.forEach(trigger => {
+            trigger.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const container = trigger.closest('.dropdown-container');
+                const menu = container ? container.querySelector('.dropdown-menu') : null;
+
+                if (menu) {
+                    // 他の開いているドロップダウンを閉じる
+                    this.contextMenu.querySelectorAll('.dropdown-menu.show').forEach(m => {
+                        if (m !== menu) m.classList.remove('show');
+                    });
+                    menu.classList.toggle('show');
+                }
+            });
+        });
+
+        // 項目クリックで値選択と同期
+        const items = this.contextMenu.querySelectorAll('.dropdown-item');
+        items.forEach(item => {
+            item.addEventListener('click', (e) => {
+                e.preventDefault();
+                e.stopPropagation();
+
+                const container = item.closest('.dropdown-container');
+                const val = item.dataset.value;
+                if (!container || !val) return;
+
+                const select = container.querySelector('select');
+                if (select) {
+                    select.value = val;
+                    // changeイベントを発火して既存リスナーを実行
+                    select.dispatchEvent(new Event('change', { bubbles: true }));
+                }
+
+                // トリガーのアイコン表示を更新
+                this._updateDropdownTriggerIcon(container, item);
+
+                // ドロップダウンを閉じる
+                const menu = container.querySelector('.dropdown-menu');
+                if (menu) menu.classList.remove('show');
+            });
+        });
+
+        // ドロップダウン外クリックで閉じる処理
+        const closeDropdowns = (e) => {
+            if (!this.contextMenu) return;
+            const openMenus = this.contextMenu.querySelectorAll('.dropdown-menu.show');
+            openMenus.forEach(menu => {
+                const container = menu.closest('.dropdown-container');
+                if (container && !container.contains(e.target)) {
+                    menu.classList.remove('show');
+                }
+            });
+        };
+        document.addEventListener('pointerdown', closeDropdowns);
+        document.addEventListener('mousedown', closeDropdowns);
+    }
+
+    /**
+     * ドロップダウントリガーのアイコン表示を現在の選択値に合わせて更新します。
+     * @param {HTMLElement} container - .dropdown-container
+     * @param {HTMLElement|string} targetItemOrValue - .dropdown-item または 選択値文字列
+     * @private
+     */
+    _updateDropdownTriggerIcon(container, targetItemOrValue) {
+        if (!container) return;
+        const triggerIcon = container.querySelector('.trigger-icon');
+        if (!triggerIcon) return;
+
+        let item = null;
+        if (typeof targetItemOrValue === 'string') {
+            item = container.querySelector(`.dropdown-item[data-value="${targetItemOrValue}"]`);
+        } else if (targetItemOrValue && targetItemOrValue.querySelector) {
+            item = targetItemOrValue;
+        }
+
+        if (item) {
+            const svg = item.querySelector('svg');
+            if (svg) {
+                triggerIcon.innerHTML = svg.outerHTML;
+            }
+            container.querySelectorAll('.dropdown-item').forEach(i => {
+                i.classList.toggle('active', i === item);
+            });
+        }
     }
 
     /**
@@ -553,8 +803,9 @@ export class ContextMenuManager {
         // 背景色
         if (this.ctxShapeBg) {
             this.ctxShapeBg.addEventListener('click', (e) => {
-                const currentColor = e.target.dataset.color || '#ffffff';
-                this._openColorPicker(e.target, currentColor, (hex) => {
+                const targetBtn = e.target.closest('.ctx-color-btn') || this.ctxShapeBg;
+                const currentColor = this._resolvePickerColor(targetBtn, 'backgroundColor', '#ffffff');
+                this._openColorPicker(targetBtn, currentColor, (hex) => {
                     this._updateShapeStyle('backgroundColor', hex);
                 });
             });
@@ -563,8 +814,9 @@ export class ContextMenuManager {
         // 枠線色
         if (this.ctxShapeBorder) {
             this.ctxShapeBorder.addEventListener('click', (e) => {
-                const currentColor = e.target.dataset.color || '#cbd5e1';
-                this._openColorPicker(e.target, currentColor, (hex) => {
+                const targetBtn = e.target.closest('.ctx-color-btn') || this.ctxShapeBorder;
+                const currentColor = this._resolvePickerColor(targetBtn, 'borderColor', '#cbd5e1');
+                this._openColorPicker(targetBtn, currentColor, (hex) => {
                     this._updateShapeStyle('borderColor', hex);
                 });
             });
@@ -573,8 +825,9 @@ export class ContextMenuManager {
         // 文字色
         if (this.ctxShapeText) {
             this.ctxShapeText.addEventListener('click', (e) => {
-                const currentColor = e.target.dataset.color || '#334155';
-                this._openColorPicker(e.target, currentColor, (hex) => {
+                const targetBtn = e.target.closest('.ctx-color-btn') || this.ctxShapeText;
+                const currentColor = this._resolvePickerColor(targetBtn, 'color', '#334155');
+                this._openColorPicker(targetBtn, currentColor, (hex) => {
                     this._updateShapeStyle('color', hex);
                 }, false); // hasAlpha: false
             });
@@ -657,8 +910,9 @@ export class ContextMenuManager {
 
         if (this.ctxConnectionColor) {
             this.ctxConnectionColor.addEventListener('click', (e) => {
-                const currentColor = e.target.dataset.color || '#94a3b8';
-                this._openColorPicker(e.target, currentColor, (hex) => {
+                const targetBtn = e.target.closest('.ctx-color-btn') || this.ctxConnectionColor;
+                const currentColor = targetBtn.dataset.color || '#94a3b8';
+                this._openColorPicker(targetBtn, currentColor, (hex) => {
                     this._updateConnectionStyle('color', hex);
                 });
             });

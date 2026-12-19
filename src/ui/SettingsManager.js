@@ -19,7 +19,9 @@ const DEFAULT_SETTINGS = {
     editorBgColor: '#feffff',
     editorTextColor: '#2c2c2c',
     backgroundImage: null,
-    commentDisplayMode: 'hover'
+    commentDisplayMode: 'hover',
+    scrollbarColorType: 'default',
+    customScrollbarColor: '#578a3dff'
 };
 
 /** テーマ定義 */
@@ -44,6 +46,8 @@ const THEME_COLORS = {
         danger: '#d22d39',
         dangerBg: '#f6e1e3',
         dangerBorder: '#d22d39',
+        scrollbarThumb: '#d1d5db',
+        scrollbarThumbHover: '#9ca3af',
     },
     [THEMES.DARK]: {
         surface: '#212121',
@@ -59,6 +63,8 @@ const THEME_COLORS = {
         danger: '#da3e44',
         dangerBg: '#2b171a',
         dangerBorder: '#da3e44',
+        scrollbarThumb: '#52525b',
+        scrollbarThumbHover: '#71717a',
     }
 };
 
@@ -108,10 +114,20 @@ const FONT_SIZE_LIMITS = {
 /** LocalStorageキー */
 const STORAGE_KEY = 'ieditweb-settings';
 
+/** タブIDと表示用タイトルのマッピング */
+const TAB_TITLES = {
+    'tab-user-settings': 'ユーザー設定',
+    'tab-file-settings': 'ファイル設定',
+    'tab-custom-css': 'カスタムCSS',
+    'tab-shortcuts': 'ショートカット'
+};
+
 /** DOM要素ID */
 const ELEMENT_IDS = {
     settingsModal: 'settings-modal',
     closeBtn: 'close-settings-btn',
+    backBtn: 'settings-back-btn',
+    headerTitle: 'settings-header-text',
     saveBtn: 'save-settings-btn',
     settingsBtn: 'settingsBtn',
     themeSelect: 'theme-select',
@@ -122,6 +138,8 @@ const ELEMENT_IDS = {
     fileColorsGroup: 'file-colors-group',
     editorBgColor: 'editor-bg-color',
     editorTextColor: 'editor-text-color',
+    scrollbarColorType: 'scrollbar-color-type',
+    scrollbarCustomColor: 'scrollbar-custom-color',
     commentDisplaySelect: 'comment-display-select',
     bgImageInput: 'bg-image-input',
     deleteBgBtn: 'delete-bg-image-btn',
@@ -147,6 +165,7 @@ export class SettingsManager {
         // 設定値の初期化（デフォルト値のコピー）
         this.settings = { ...DEFAULT_SETTINGS };
         this._customCssEditor = null;
+        this._hasUserEditedCustomScrollbar = false;
 
         // DOM初期化をスキップするオプション（テスト用）
         if (!options.skipDomInit) {
@@ -163,6 +182,14 @@ export class SettingsManager {
         this._customCssEditor = editor;
     }
 
+    /**
+     * ショートカット設定ビューを設定
+     * @param {import('./ShortcutSettingsView.js').ShortcutSettingsView} view
+     */
+    setShortcutSettingsView(view) {
+        this._shortcutSettingsView = view;
+    }
+
     // ========================================
     // 初期化処理
     // ========================================
@@ -174,7 +201,17 @@ export class SettingsManager {
     _initializeDomElements() {
         this.settingsModal = document.getElementById(ELEMENT_IDS.settingsModal);
         this.closeBtn = document.getElementById(ELEMENT_IDS.closeBtn);
+        this.backBtn = document.getElementById(ELEMENT_IDS.backBtn);
+        this.headerTitle = document.getElementById(ELEMENT_IDS.headerTitle);
         this.saveBtn = document.getElementById(ELEMENT_IDS.saveBtn);
+    }
+
+    /**
+     * モバイル画面幅かどうか（640px以下）
+     * @returns {boolean}
+     */
+    isMobile() {
+        return typeof window !== 'undefined' ? window.innerWidth <= 640 : false;
     }
 
     /**
@@ -211,6 +248,8 @@ export class SettingsManager {
         this._setupSwatchPicker(ELEMENT_IDS.editorTextColor, false);
         // エディタ背景色（アルファあり）
         this._setupSwatchPicker(ELEMENT_IDS.editorBgColor, true);
+        // スクロールバーカスタム色（アルファあり）
+        this._setupSwatchPicker(ELEMENT_IDS.scrollbarCustomColor, true);
     }
 
     /**
@@ -252,6 +291,9 @@ export class SettingsManager {
             onChange: (hex) => {
                 swatchEl.style.setProperty('--swatch-color', hex);
                 swatchEl.dataset.color = hex;
+                if (swatchEl.id === ELEMENT_IDS.scrollbarCustomColor) {
+                    this._hasUserEditedCustomScrollbar = true;
+                }
             }
         });
 
@@ -284,9 +326,10 @@ export class SettingsManager {
      * @private
      */
     _setupEventListeners() {
-        // 設定モーダルの開閉
+        // 設定モーダルの開閉・階層操作
         this._addEventListener(ELEMENT_IDS.settingsBtn, 'click', () => this.open());
         this._addEventListener(this.closeBtn, 'click', () => this.close());
+        this._addEventListener(ELEMENT_IDS.backBtn, 'click', () => this.showMenu());
         this._addEventListener(this.saveBtn, 'click', () => this.saveSettings());
 
         // 背景画像の設定と削除
@@ -302,12 +345,33 @@ export class SettingsManager {
             });
         }
 
-        // タブ切り替え（ユーザー設定・ファイル設定）
+        // タブ切り替え（ユーザー設定・ファイル設定・カスタムCSS・ショートカット）
         const tabBtns = document.querySelectorAll('.settings-tab-btn');
         tabBtns.forEach(btn => {
             btn.addEventListener('click', () => {
-                this.activateTab(btn.getAttribute('data-tab'));
+                this.activateTab(btn.getAttribute('data-tab'), true);
             });
+        });
+
+        // Escapeキーで閉じる（またはメニューに戻る）
+        window.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && this.isOpen()) {
+                // ショートカット記録中の場合は ShortcutSettingsView 側でキャンセルされるため処理を委譲
+                if (this._shortcutSettingsView && this._shortcutSettingsView.isRecording) {
+                    return;
+                }
+                // カラーピッカーが開いている場合はそちらを閉じる
+                if (this._activeColorPicker) {
+                    this._closeSettingsColorPicker();
+                    return;
+                }
+                // モバイル幅かつ詳細画面表示中の場合は、メニュー画面に戻る
+                if (this.isMobile() && this.settingsModal.classList.contains('settings-in-detail')) {
+                    this.showMenu();
+                } else {
+                    this.close();
+                }
+            }
         });
 
         // ファイル設定：背景・文字色指定トグル
@@ -324,19 +388,103 @@ export class SettingsManager {
                 }
             });
         }
+
+        // ファイル設定：スクロールバーの色選択
+        const scrollbarTypeSelect = document.getElementById(ELEMENT_IDS.scrollbarColorType);
+        if (scrollbarTypeSelect) {
+            scrollbarTypeSelect.addEventListener('change', (e) => {
+                const isCustom = e.target.value === 'custom';
+                this._toggleScrollbarCustomColorVisibility(isCustom);
+                if (isCustom) {
+                    this._onSelectCustomScrollbar();
+                }
+            });
+        }
+    }
+
+    /**
+     * スクロールバーの色で「カスタム」が選択された際のハンドラ
+     * ユーザーが個別に編集していない場合は現在のプライマリーカラー (A=100) を初期値として設定
+     * @private
+     */
+    _onSelectCustomScrollbar() {
+        const swatch = document.getElementById(ELEMENT_IDS.scrollbarCustomColor);
+        if (!swatch) return;
+
+        if (!this._hasUserEditedCustomScrollbar) {
+            const initialColor = this._getDefaultCustomScrollbarColor();
+            this._updateSwatch(ELEMENT_IDS.scrollbarCustomColor, initialColor);
+            this.settings.customScrollbarColor = initialColor;
+        }
+    }
+
+    /**
+     * 指定した色文字列に完全不透明 (A=100%, 0xFF) のアルファ値を付与した8桁HEXを生成
+     * @private
+     * @param {string} colorStr - カラーコード (#RRGGBB / #RRGGBBAA等)
+     * @returns {string} #RRGGBBff 形式の文字列
+     */
+    _formatColorWithFullAlpha(colorStr) {
+        if (!colorStr) return '#578a3dff';
+        let hex = colorStr.trim().toLowerCase();
+        if (hex.startsWith('#')) {
+            hex = hex.slice(1);
+            if (hex.length === 6) {
+                return `#${hex}ff`;
+            } else if (hex.length === 8) {
+                return `#${hex.slice(0, 6)}ff`;
+            } else if (hex.length === 3) {
+                const expanded = hex.split('').map(c => c + c).join('');
+                return `#${expanded}ff`;
+            }
+        }
+        return colorStr.startsWith('#') ? `${colorStr.slice(0, 7)}ff` : '#578a3dff';
+    }
+
+    /**
+     * 現在のプライマリーカラーに基づいたカスタムスクロールバー初期色を取得 (A=100)
+     * @private
+     * @returns {string}
+     */
+    _getDefaultCustomScrollbarColor() {
+        const currentPrimary = this._getSwatchColor(ELEMENT_IDS.primaryColorPicker)
+            || this.settings.primaryColor
+            || DEFAULT_SETTINGS.primaryColor;
+        return this._formatColorWithFullAlpha(currentPrimary);
+    }
+
+    /**
+     * スクロールバーのカスタム色スウォッチの表示/非表示を切り替え
+     * @private
+     * @param {boolean} isCustom
+     */
+    _toggleScrollbarCustomColorVisibility(isCustom) {
+        const swatch = document.getElementById(ELEMENT_IDS.scrollbarCustomColor);
+        if (swatch) {
+            if (isCustom) {
+                swatch.classList.remove('hidden');
+            } else {
+                swatch.classList.add('hidden');
+            }
+        }
     }
 
     /**
      * 指定したIDのタブをアクティブにする
      * @param {string} tabId 
+     * @param {boolean} [entersDetail=true] モバイル表示時に詳細画面に入るか
      */
-    activateTab(tabId) {
+    activateTab(tabId, entersDetail = true) {
         // 全てのタブボタンの状態をリセット
         document.querySelectorAll('.settings-tab-btn').forEach(b => b.classList.remove('active'));
 
         // 対応するボタンがあればアクティブに
         const targetBtn = document.querySelector(`.settings-tab-btn[data-tab="${tabId}"]`);
         if (targetBtn) targetBtn.classList.add('active');
+
+        if (tabId === 'tab-shortcuts' && this._shortcutSettingsView) {
+            this._shortcutSettingsView.render();
+        }
 
         // タブコンテンツの切り替え
         document.querySelectorAll('.settings-tab-content').forEach(content => {
@@ -346,6 +494,37 @@ export class SettingsManager {
                 content.classList.add('hidden');
             }
         });
+
+        // モバイル表示で詳細画面へ遷移する場合
+        if (entersDetail) {
+            if (this.settingsModal) {
+                this.settingsModal.classList.add('settings-in-detail');
+            }
+            const headerTitle = document.getElementById(ELEMENT_IDS.headerTitle);
+            if (headerTitle) {
+                headerTitle.textContent = TAB_TITLES[tabId] || '設定';
+            }
+        }
+    }
+
+    /**
+     * モバイル用: メニュー一覧画面を表示（詳細表示を解除）
+     */
+    showMenu() {
+        if (!this.settingsModal) return;
+        this.settingsModal.classList.remove('settings-in-detail');
+        const headerTitle = document.getElementById(ELEMENT_IDS.headerTitle);
+        if (headerTitle) {
+            headerTitle.textContent = '設定';
+        }
+    }
+
+    /**
+     * モーダルが表示中かどうか
+     * @returns {boolean}
+     */
+    isOpen() {
+        return this.settingsModal ? !this.settingsModal.classList.contains('hidden') : false;
     }
 
     /**
@@ -371,14 +550,23 @@ export class SettingsManager {
 
     /**
      * 設定モーダルを開く
+     * @param {string} [initialTab='tab-user-settings']
      */
-    open() {
+    open(initialTab = 'tab-user-settings') {
         if (!this.settingsModal) return;
+
+        if (this.isMobile()) {
+            this.showMenu();
+            this.activateTab(initialTab, false);
+        } else {
+            this.activateTab(initialTab, true);
+        }
 
         this.settingsModal.classList.remove('hidden');
         this.updateBgImagePreview();
         this._populateFormFields();
         if (this._customCssEditor) this._customCssEditor.open();
+        if (this._shortcutSettingsView) this._shortcutSettingsView.resetDraft();
     }
 
     _populateFormFields() {
@@ -403,6 +591,17 @@ export class SettingsManager {
         }
         this._updateSwatch(ELEMENT_IDS.editorTextColor, this.settings.editorTextColor || DEFAULT_SETTINGS.editorTextColor);
         this._updateSwatch(ELEMENT_IDS.editorBgColor, this.settings.editorBgColor || DEFAULT_SETTINGS.editorBgColor);
+
+        // スクロールバーの色
+        this._setFieldValue(ELEMENT_IDS.scrollbarColorType, this.settings.scrollbarColorType || DEFAULT_SETTINGS.scrollbarColorType);
+        this._toggleScrollbarCustomColorVisibility(this.settings.scrollbarColorType === 'custom');
+
+        let customColor = this.settings.customScrollbarColor;
+        if (!this._hasUserEditedCustomScrollbar && (!customColor || customColor === DEFAULT_SETTINGS.customScrollbarColor)) {
+            customColor = this._getDefaultCustomScrollbarColor();
+            this.settings.customScrollbarColor = customColor;
+        }
+        this._updateSwatch(ELEMENT_IDS.scrollbarCustomColor, customColor || DEFAULT_SETTINGS.customScrollbarColor);
     }
 
     /**
@@ -437,9 +636,11 @@ export class SettingsManager {
     close() {
         if (this.settingsModal) {
             this.settingsModal.classList.add('hidden');
+            this.settingsModal.classList.remove('settings-in-detail');
         }
         this._closeSettingsColorPicker();
         if (this._customCssEditor) this._customCssEditor.close();
+        if (this._shortcutSettingsView) this._shortcutSettingsView.cancelRecording();
     }
 
     // ========================================
@@ -450,6 +651,10 @@ export class SettingsManager {
      * 設定を保存し、適用します
      */
     saveSettings() {
+        if (this._shortcutSettingsView) {
+            const canSave = this._shortcutSettingsView.save();
+            if (!canSave) return; // 競合があるため保存をブロック
+        }
         this._collectFormData();
         if (this._customCssEditor) this._customCssEditor.save();
         this._saveToLocalStorage();
@@ -474,6 +679,10 @@ export class SettingsManager {
         }
         this.settings.editorTextColor = this._getSwatchColor(ELEMENT_IDS.editorTextColor) || this.settings.editorTextColor;
         this.settings.editorBgColor = this._getSwatchColor(ELEMENT_IDS.editorBgColor) || this.settings.editorBgColor;
+
+        // スクロールバーの色
+        this.settings.scrollbarColorType = this._getFieldValue(ELEMENT_IDS.scrollbarColorType) || DEFAULT_SETTINGS.scrollbarColorType;
+        this.settings.customScrollbarColor = this._getSwatchColor(ELEMENT_IDS.scrollbarCustomColor) || this.settings.customScrollbarColor;
     }
 
     /**
@@ -546,6 +755,18 @@ export class SettingsManager {
         } catch (error) {
             console.error('設定の読み込みに失敗しました:', error);
         }
+    }
+
+    /**
+     * 設定を初期状態（ファイル読み込み前のローカル設定/デフォルト値）にリセットします
+     */
+    resetSettings() {
+        this.settings = { ...DEFAULT_SETTINGS };
+        this._hasUserEditedCustomScrollbar = false;
+        this.loadSettings();
+        this.applySettings();
+        this.updateBgImagePreview();
+        this._populateFormFields();
     }
 
     // ========================================
@@ -710,6 +931,10 @@ export class SettingsManager {
     importSettings(newSettings) {
         if (!newSettings || typeof newSettings !== 'object') return;
 
+        if (newSettings.customScrollbarColor) {
+            this._hasUserEditedCustomScrollbar = true;
+        }
+
         // 既存の設定にマージ
         Object.keys(this.settings).forEach(key => {
             if (Object.prototype.hasOwnProperty.call(newSettings, key)) {
@@ -746,7 +971,31 @@ export class SettingsManager {
 
         this._applyBasicSettings(elements.root, elements.editor);
         this._applyThemeColors(elements.root, elements.editor);
+        this._applyScrollbarColors(elements.root);
         this._applyBackgroundImage(elements);
+    }
+
+    /**
+     * スクロールバーの色を適用
+     * @private
+     * @param {HTMLElement} root - ルート要素
+     */
+    _applyScrollbarColors(root) {
+        if (!root) return;
+        const isDark = this.settings.theme === THEMES.DARK;
+        const themeColors = isDark ? THEME_COLORS[THEMES.DARK] : THEME_COLORS[THEMES.LIGHT];
+
+        let thumbColor = themeColors.scrollbarThumb;
+        let hoverColor = themeColors.scrollbarThumbHover;
+
+        if (this.settings.scrollbarColorType === 'custom') {
+            const customColor = this.settings.customScrollbarColor || DEFAULT_SETTINGS.customScrollbarColor;
+            thumbColor = customColor;
+            hoverColor = `color-mix(in srgb, ${customColor} 80%, black)`;
+        }
+
+        root.style.setProperty('--scrollbar-thumb-color', thumbColor);
+        root.style.setProperty('--scrollbar-thumb-hover-color', hoverColor);
     }
 
     /**

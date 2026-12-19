@@ -6,3 +6,5 @@ export { CustomCssManager } from './CustomCssManager.js';
 export { CustomCssEditor } from './CustomCssEditor.js';
 export { PdfExportModal } from './PdfExportModal.js';
 export { HtmlExportModal } from './HtmlExportModal.js';
+export { ShortcutSettingsView } from './ShortcutSettingsView.js';
+export { ToastNotification } from './ToastNotification.js';
