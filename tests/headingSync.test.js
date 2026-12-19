@@ -247,4 +247,14 @@ describe('見出し同期・複数行見出し適用のテスト', () => {
         const uniqueIds = new Set(headings.map(h => h.id));
         expect(uniqueIds.size).toBe(3);
     });
+
+    it('HeadingWithId の addProseMirrorPlugins が ProseMirror プラグインを正常に生成して登録すること', () => {
+        const plugins = HeadingWithId.config.addProseMirrorPlugins.call({
+            editor,
+            options: { levels: [1, 2, 3, 4] }
+        });
+        expect(Array.isArray(plugins)).toBe(true);
+        expect(plugins.length).toBe(1);
+        expect(plugins[0].key).toBeDefined();
+    });
 });
