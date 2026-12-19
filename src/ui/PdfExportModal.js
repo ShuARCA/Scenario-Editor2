@@ -15,6 +15,7 @@ export class PdfExportModal {
         this.settingsManager = settingsManager;
         this.commentManager = commentManager;
         this.outlineManager = outlineManager;
+        this.toastNotification = null;
 
         // Exporter
         this.pdfExporter = new PdfExporter(editorCore, settingsManager, commentManager, outlineManager);
@@ -204,6 +205,14 @@ export class PdfExportModal {
         this.cropImage.style.transform = `translate(calc(-50% + ${this.cropState.x}px), calc(-50% + ${this.cropState.y}px)) scale(${this.cropState.scale})`;
     }
 
+    /**
+     * ToastNotification のインスタンスを設定します。
+     * @param {import('./ToastNotification.js').ToastNotification} manager
+     */
+    setToastNotification(manager) {
+        this.toastNotification = manager;
+    }
+
     // ==========================================
     // Export Execution
     // ==========================================
@@ -236,6 +245,9 @@ export class PdfExportModal {
         try {
             await this.pdfExporter.export(config);
             this.hide();
+            if (this.toastNotification) {
+                this.toastNotification.show('エクスポートが完了しました', 'success');
+            }
         } catch (error) {
             console.error('PDFエクスポートに失敗しました', error);
             alert('エクスポート中にエラーが発生しました。\n' + error.message);

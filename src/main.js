@@ -35,7 +35,7 @@ import { ShortcutManager } from './managers/ShortcutManager.js';
 import { FlowchartApp } from './flowchart/index.js'; // FlowchartAppはindexからエクスポート済み
 
 // UI・ストレージ・検索マネージャー
-import { UIManager, SearchManager, SettingsManager, CustomCssManager, CustomCssEditor } from './ui/index.js';
+import { UIManager, SearchManager, SettingsManager, CustomCssManager, CustomCssEditor, ShortcutSettingsView, ToastNotification } from './ui/index.js';
 import { StorageManager } from './storage/index.js';
 
 // PDF/HTMLエクスポートモーダル
@@ -45,6 +45,9 @@ import { HtmlExportModal } from './ui/HtmlExportModal.js';
 // 見出し表示・レイヤー管理
 import { HeadingVisibilityManager } from './managers/HeadingVisibilityManager.js';
 import { HeadingVisibilityPopup } from './ui/HeadingVisibilityPopup.js';
+
+// スタート画面
+import { StartScreen, RecentFilesManager } from './start/index.js';
 
 document.addEventListener('DOMContentLoaded', () => {
     // 1. コアモジュールの初期化
@@ -150,19 +153,6 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 5.5 ショートカットマネージャーのセットアップ
     const shortcutManager = new ShortcutManager();
-    shortcutManager.registerContext(
-        'outline',
-        shortcutManager.getShortcuts('outline'),
-        (action) => {
-            // コンテキストメニューの対象見出しに対してアクションを実行
-            const targetId = editorManagers.outline.contextMenuTargetId;
-            if (targetId) {
-                editorManagers.outline.executeAction(action, targetId);
-                // メニュー項目の有効/無効状態を更新
-                editorManagers.outline._refreshContextMenuState();
-            }
-        }
-    );
     // OutlineManagerにショートカットマネージャーへの参照を渡す
     editorManagers.outline.shortcutManager = shortcutManager;
 
@@ -250,6 +240,7 @@ document.addEventListener('DOMContentLoaded', () => {
     const flowchartApp = new FlowchartApp(eventBus);
     flowchartApp.setEditorManager(editorFacade); // フローチャートにもファサードを渡す（syncFromEditorなどで使用）
     flowchartApp.setHeadingVisibilityManager(headingVisibilityManager);
+    flowchartApp.setShortcutManager(shortcutManager);
     flowchartApp.init(); // 明示的に初期化
     headingVisibilityPopup.setFlowchartApp(flowchartApp);
     headingVisibilityPopup.setLocked(lockManager.isLocked());
@@ -258,13 +249,18 @@ document.addEventListener('DOMContentLoaded', () => {
     // SearchManagerにはEditorCoreを渡す（先ほどSearchManagerをEditorCore依存に修正したため）
     const searchManager = new SearchManager(editorCore);
 
+    // トースト通知マネージャーの初期化
+    const toastNotification = new ToastNotification({ eventBus });
+
     // StorageManagerには依存関係をフルセットで渡す（CustomCssManagerの追加）
     const storageManager = new StorageManager(editorCore, editorManagers.colorPicker, flowchartApp, settingsManager, lockManager, customCssManager, dirtyStateManager);
     storageManager.outlineManager = editorManagers.outline;
     storageManager.setHeadingVisibilityManager(headingVisibilityManager);
+    storageManager.setToastNotification(toastNotification);
     storageManager.setViewerExporterDeps({
         customCssManager,
         outlineManager: editorManagers.outline,
+        toastNotification,
     });
 
     // PdfExportModal(PDFエクスポート設定UI) の初期化と依存注入
@@ -274,11 +270,142 @@ document.addEventListener('DOMContentLoaded', () => {
         editorManagers.comment,
         editorManagers.outline
     );
+    pdfExportModal.setToastNotification(toastNotification);
     storageManager.setPdfExportModal(pdfExportModal);
 
     // HtmlExportModal(HTMLエクスポート設定UI) の初期化と依存注入
     const htmlExportModal = new HtmlExportModal(storageManager.viewerExporter);
     storageManager.setHtmlExportModal(htmlExportModal);
+
+    // 8.5 全ショートカットアクションの登録とショートカット設定UIの初期化
+    shortcutManager.registerActions({
+        // 基本操作
+        'app:save': () => storageManager.save(),
+        'app:search': () => {
+            searchManager.toggleSearchPanel();
+            searchManager.searchInput?.focus();
+        },
+        'app:replace': () => {
+            searchManager.toggleSearchPanel();
+            searchManager.replaceInput?.focus();
+        },
+        'app:findNext': () => searchManager.nextMatch(),
+        'app:findPrev': () => searchManager.prevMatch(),
+        'app:openSettings': () => settingsManager.open(),
+        'app:toggleLock': () => lockManager.toggleLock(),
+        'app:openFile': () => storageManager.triggerLoad(),
+        'app:exportHtml': () => storageManager.exportAsHtml(),
+        'app:exportPdf': () => storageManager.openPdfExportModal(),
+
+        // アウトライン操作
+        'outline:promote': () => {
+            const targetId = editorManagers.outline.contextMenuTargetId;
+            if (targetId) {
+                editorManagers.outline.executeAction('promote', targetId);
+                editorManagers.outline._refreshContextMenuState();
+            }
+        },
+        'outline:demote': () => {
+            const targetId = editorManagers.outline.contextMenuTargetId;
+            if (targetId) {
+                editorManagers.outline.executeAction('demote', targetId);
+                editorManagers.outline._refreshContextMenuState();
+            }
+        },
+        'outline:moveUp': () => {
+            const targetId = editorManagers.outline.contextMenuTargetId;
+            if (targetId) {
+                editorManagers.outline.executeAction('moveUp', targetId);
+                editorManagers.outline._refreshContextMenuState();
+            }
+        },
+        'outline:moveDown': () => {
+            const targetId = editorManagers.outline.contextMenuTargetId;
+            if (targetId) {
+                editorManagers.outline.executeAction('moveDown', targetId);
+                editorManagers.outline._refreshContextMenuState();
+            }
+        },
+        'outline:toggleSidebar': () => {
+            uiManager.sidebar?.classList.toggle('collapsed');
+        },
+        'outline:toggleLayerMode': () => {
+            editorManagers.outline.toggleLayerMode();
+        },
+
+        // エディタ書式
+        'editor:bold': () => editorCore.tiptap?.chain().focus().toggleBold().run(),
+        'editor:italic': () => editorCore.tiptap?.chain().focus().toggleItalic().run(),
+        'editor:underline': () => editorCore.tiptap?.chain().focus().toggleUnderline().run(),
+        'editor:strike': () => editorCore.tiptap?.chain().focus().toggleStrike().run(),
+        'editor:code': () => editorCore.tiptap?.chain().focus().toggleCode().run(),
+        'editor:box': () => editorCore.tiptap?.chain().focus().toggleBox().run(),
+        'editor:blockquote': () => editorCore.tiptap?.chain().focus().toggleBlockquote().run(),
+        'editor:clearFormatting': () => editorCore.tiptap?.chain().focus().unsetAllMarks().clearNodes().run(),
+        'editor:horizontalRule': () => editorCore.tiptap?.chain().focus().setHorizontalRule().run(),
+        'editor:ruby': () => editorManagers.ruby.insertRuby(),
+        'editor:link': () => editorManagers.link.insertLink(),
+        'editor:comment': () => editorManagers.comment.insertComment(),
+
+        // 見出し
+        'editor:heading1': () => editorCore.tiptap?.chain().focus().toggleHeading({ level: 1 }).run(),
+        'editor:heading2': () => editorCore.tiptap?.chain().focus().toggleHeading({ level: 2 }).run(),
+        'editor:heading3': () => editorCore.tiptap?.chain().focus().toggleHeading({ level: 3 }).run(),
+        'editor:heading4': () => editorCore.tiptap?.chain().focus().toggleHeading({ level: 4 }).run(),
+        'editor:paragraph': () => editorCore.tiptap?.chain().focus().setParagraph().run(),
+
+        // リスト・インデント
+        'editor:bulletList': () => editorCore.tiptap?.chain().focus().toggleBulletList().run(),
+        'editor:orderedList': () => editorCore.tiptap?.chain().focus().toggleOrderedList().run(),
+        'editor:taskList': () => editorCore.tiptap?.chain().focus().toggleTaskList().run(),
+        'editor:indent': () => {
+            if (!editorCore.tiptap) return;
+            if (editorCore.tiptap.isActive('bulletList') || editorCore.tiptap.isActive('orderedList') || editorCore.tiptap.isActive('taskList')) {
+                editorCore.tiptap.commands.sinkListItem('listItem') || editorCore.tiptap.commands.sinkListItem('taskItem');
+            } else {
+                editorCore.tiptap.commands.indent();
+            }
+        },
+        'editor:outdent': () => {
+            if (!editorCore.tiptap) return;
+            if (editorCore.tiptap.isActive('bulletList') || editorCore.tiptap.isActive('orderedList') || editorCore.tiptap.isActive('taskList')) {
+                editorCore.tiptap.commands.liftListItem('listItem') || editorCore.tiptap.commands.liftListItem('taskItem');
+            } else {
+                editorCore.tiptap.commands.outdent();
+            }
+        },
+        'editor:alignLeft': () => editorCore.tiptap?.chain().focus().setTextAlign('left').run(),
+        'editor:alignCenter': () => editorCore.tiptap?.chain().focus().setTextAlign('center').run(),
+        'editor:alignRight': () => editorCore.tiptap?.chain().focus().setTextAlign('right').run(),
+
+        // 履歴操作
+        'editor:undo': () => editorCore.tiptap?.chain().focus().undo().run(),
+        'editor:redo': () => editorCore.tiptap?.chain().focus().redo().run(),
+
+        // フローチャート
+        'flowchart:toggle': () => flowchartApp.toggleToolbar(),
+        'flowchart:zoomIn': () => flowchartApp.zoomIn(),
+        'flowchart:zoomOut': () => flowchartApp.zoomOut(),
+        'flowchart:fitView': () => flowchartApp.fitView(),
+        'flowchart:modeSelect': () => {
+            if (!lockManager.isLocked()) flowchartApp.setMode('select');
+        },
+        'flowchart:modeConnect': () => {
+            if (!lockManager.isLocked()) flowchartApp.setMode('connect');
+        },
+        'flowchart:deleteSelected': () => {
+            if (lockManager.isLocked()) return;
+            const targetShapes = flowchartApp.shapeManager?.getSelectedShapes?.() || [];
+            const targetConnections = flowchartApp.connectionManager?.getSelectedInterConnectingConnections?.() || [];
+            targetShapes.forEach(shape => flowchartApp.removeShape(shape.id));
+            targetConnections.forEach(conn => flowchartApp.removeConnection(conn.id));
+        }
+    });
+
+    // ショートカット設定画面の初期化と連携
+    const shortcutSettingsView = new ShortcutSettingsView(shortcutManager);
+    shortcutSettingsView.init('tab-shortcuts');
+    settingsManager.setShortcutSettingsView(shortcutSettingsView);
 
     // 9. 初期同期
     editorManagers.outline.updateOutline();
@@ -302,6 +429,121 @@ document.addEventListener('DOMContentLoaded', () => {
         flowchartApp.setLocked(isLocked);
         headingVisibilityPopup.setLocked(isLocked);
     });
+
+    // 11. スタート画面の初期化
+    const recentFilesManager = new RecentFilesManager();
+    storageManager.setRecentFilesManager(recentFilesManager);
+
+    const startScreen = new StartScreen({
+        recentFilesManager,
+        googleDriveProvider: storageManager.googleDriveProvider,
+        checkDirty: () => dirtyStateManager.isDirty(),
+        onNewFile: () => {
+            if (dirtyStateManager.isDirty()) {
+                if (!confirm('未保存の変更があります。新規作成しますか？')) return;
+            }
+
+            // 変更監視を一時停止（初期化中の不要なダーティ検知を防止）
+            dirtyStateManager.suspend();
+
+            try {
+                // 1. エディタ本文を初期デフォルトコンテンツにリセット
+                editorCore.setContent(CONFIG.EDITOR.DEFAULTS.CONTENT);
+
+                // 2. フローチャートの全データとキャンバス表示状態を初期化
+                flowchartApp.setData({ shapes: [], connections: [] });
+                if (flowchartApp.canvasContent) {
+                    flowchartApp.zoomLevel = 1.0;
+                    flowchartApp.canvasContent.style.transform = 'scale(1)';
+                    flowchartApp.canvasContent.style.transformOrigin = 'top left';
+                }
+                if (flowchartApp.container) {
+                    flowchartApp.container.scrollLeft = 0;
+                    flowchartApp.container.scrollTop = 0;
+                }
+                flowchartApp.clearSelection();
+
+                // 3. 見出し表示設定・アウトラインの折りたたみ状態をリセット
+                headingVisibilityManager.deserialize(null);
+                editorManagers.outline.setCollapsedState(null);
+
+                // 4. アウトライン更新と見出しシグネチャの同期
+                editorManagers.outline.updateOutline();
+                const headings = editorManagers.outline.getHeadings();
+                lastHeadingSignature = headings.map(h => `${h.id}:${h.level}`).join('|');
+
+                // 5. エディタ更新イベントを発火してフローチャートに初期ノード（「ここにタイトルを入力...」）を同期生成
+                eventBus.emit('editor:update', headings);
+
+                // 6. 設定（テーマ・フォント・カラー等）をユーザー設定/デフォルト値にリセット
+                settingsManager.resetSettings();
+
+                // 7. カスタムCSSのリセット
+                customCssManager.resetToDefaults();
+                customCssManager.applyCustomStyles();
+
+                // 8. カラーピッカーのカスタムカラーをリセット
+                editorManagers.colorPicker.setCustomColors({ text: [], highlight: [] });
+
+                // 9. 編集ロックの解除
+                lockManager.setLocked(false);
+
+                // 10. ストレージ情報の初期化
+                storageManager.setTitle('無題のドキュメント');
+                storageManager.filename = 'document.zip';
+                storageManager.fileHandle = null;
+                storageManager.currentDriveFileId = null;
+
+                // 11. エディタのスクロール位置を先頭にリセット
+                const editorContainer = document.getElementById('editor-container');
+                if (editorContainer) {
+                    editorContainer.scrollTop = 0;
+                }
+
+                // 12. スタート画面を閉じる
+                startScreen.close();
+            } finally {
+                dirtyStateManager.resume(true);
+            }
+        },
+        onOpenFile: async () => {
+            startScreen.close();
+            await storageManager.triggerLoad();
+        },
+        onOpenRecent: async (entry, handle) => {
+            if (dirtyStateManager.isDirty()) {
+                if (!confirm('未保存の変更があります。別のファイルを開きますか？')) return;
+            }
+
+            if (handle) {
+                try {
+                    // 権限確認・要求
+                    const permission = await handle.queryPermission({ mode: 'read' });
+                    let granted = permission === 'granted';
+                    if (!granted) {
+                        const requested = await handle.requestPermission({ mode: 'read' });
+                        granted = requested === 'granted';
+                    }
+
+                    if (granted) {
+                        const file = await handle.getFile();
+                        await storageManager.loadFromFile(file, handle);
+                        startScreen.close();
+                        return;
+                    }
+                } catch (err) {
+                    console.warn('FileHandle からのオープンに失敗:', err);
+                }
+            }
+
+            // FileHandleがない、または権限拒否/ファイル消失時のフォールバック
+            startScreen.close();
+            await storageManager.triggerLoad();
+        }
+    });
+
+    // 起動時にスタート画面を表示
+    startScreen.open();
 
     console.log('iEditWeb Initialized (Full Modular Structure)');
 

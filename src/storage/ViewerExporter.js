@@ -45,7 +45,9 @@ const THEME_COLORS = {
         shadowHeavy: 'rgba(0, 0, 0, 0.15)',
         danger: '#d22d39',
         dangerBg: '#f6e1e3',
-        dangerBorder: '#d22d39'
+        dangerBorder: '#d22d39',
+        scrollbarThumb: '#d1d5db',
+        scrollbarThumbHover: '#9ca3af'
     },
     [THEMES.DARK]: {
         surface: '#212121',
@@ -60,7 +62,9 @@ const THEME_COLORS = {
         shadowHeavy: 'rgba(0, 0, 0, 0.7)',
         danger: '#da3e44',
         dangerBg: '#2b171a',
-        dangerBorder: '#da3e44'
+        dangerBorder: '#da3e44',
+        scrollbarThumb: '#52525b',
+        scrollbarThumbHover: '#71717a'
     }
 };
 
@@ -95,7 +99,16 @@ export class ViewerExporter {
         this.settingsManager = deps.settingsManager;
         this.customCssManager = deps.customCssManager;
         this.outlineManager = deps.outlineManager;
+        this.toastNotification = deps.toastNotification || null;
         this.supportsFileSystemAccess = 'showSaveFilePicker' in window;
+    }
+
+    /**
+     * ToastNotification のインスタンスを設定します。
+     * @param {import('../ui/ToastNotification.js').ToastNotification} manager
+     */
+    setToastNotification(manager) {
+        this.toastNotification = manager;
     }
 
     // ========================================
@@ -116,6 +129,9 @@ export class ViewerExporter {
             const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
             const exportFilename = `${this._sanitizeFilename(filename)}.html`;
             await this._downloadHtml(blob, exportFilename);
+            if (this.toastNotification) {
+                this.toastNotification.show('エクスポートが完了しました', 'success');
+            }
         } catch (error) {
             if (error.name === 'AbortError') return;
             console.error('HTMLエクスポートエラー:', error);
@@ -190,7 +206,6 @@ ${styles}
         <aside id="sidebar">
             <div id="resizer"></div>
             <div class="sidebar-section">
-                <h3>アウトライン</h3>
                 <div id="outline-list">${outlineHtml}</div>
             </div>
         </aside>
@@ -267,6 +282,13 @@ ${viewerScript}
             editorContainerStyles.push('background-color: transparent');
         }
 
+        let scrollbarThumb = themeColors.scrollbarThumb;
+        let scrollbarThumbHover = themeColors.scrollbarThumbHover;
+        if (settings.scrollbarColorType === 'custom' && settings.customScrollbarColor) {
+            scrollbarThumb = settings.customScrollbarColor;
+            scrollbarThumbHover = `color-mix(in srgb, ${settings.customScrollbarColor} 80%, black)`;
+        }
+
         const cssVariables = [
             `--primary-color: ${primaryColor};`,
             `--primary-hover: ${primaryHover};`,
@@ -285,6 +307,8 @@ ${viewerScript}
             `--bg-color: ${targetBg};`,
             `--editor-bg-color: ${targetBg};`,
             `--editor-text-color: ${targetText};`,
+            `--scrollbar-thumb-color: ${scrollbarThumb};`,
+            `--scrollbar-thumb-hover-color: ${scrollbarThumbHover};`,
             `--flowchart-danger-color: ${themeColors.danger};`
         ].map(line => `    ${line}`).join('\n');
 
@@ -2418,6 +2442,8 @@ body.viewer-mode .resizable-container .resize-handle {
 
         const feedbackTimers = new WeakMap();
         const resetIconTimers = new WeakMap();
+        const copyingButtons = new WeakSet();
+        const COPY_SEQUENCE_DELAY_MS = 150;
 
         function copyText(text) {
             if (navigator.clipboard && navigator.clipboard.writeText) {
@@ -2491,15 +2517,37 @@ body.viewer-mode .resizable-container .resize-handle {
             e.preventDefault();
             e.stopPropagation();
 
+            if (copyingButtons.has(copyBtn)) return;
+
             const box = copyBtn.closest('.box-container');
             if (!box) return;
 
+            copyingButtons.add(copyBtn);
+
             const bodyEl = box.querySelector('.box-body');
+            const titleStyle = box.getAttribute('data-title-style') || 'none';
+            const titleEl = bodyEl ? box.querySelector('.box-title') : null;
+            const titleText = titleEl
+                ? (titleEl.innerText !== undefined ? titleEl.innerText : titleEl.textContent || '').trim()
+                : '';
             const text = bodyEl
                 ? (bodyEl.innerText !== undefined ? bodyEl.innerText : bodyEl.textContent)
                 : (box.innerText !== undefined ? box.innerText : box.textContent);
 
             try {
+                // コピー処理①: タイトル表示が "なし" (none) 以外かつタイトルテキストがある場合のみ先にコピー
+                if (titleStyle !== 'none' && titleText) {
+                    try {
+                        await copyText(titleText);
+                        await new Promise(function(resolve) {
+                            setTimeout(resolve, COPY_SEQUENCE_DELAY_MS);
+                        });
+                    } catch (titleErr) {
+                        console.warn('Box title copy failed:', titleErr);
+                    }
+                }
+
+                // コピー処理②: ボックス内テキストの全文コピー
                 await copyText(text || '');
                 showCopySuccess(copyBtn, box);
             } catch (err) {
@@ -2515,8 +2563,46 @@ body.viewer-mode .resizable-container .resize-handle {
                 } catch (fallbackErr) {
                     console.error('Box copy failed:', fallbackErr);
                 }
+            } finally {
+                copyingButtons.delete(copyBtn);
             }
         });
+    }
+
+    function initScrollbars() {
+        const selector = '#editor-container, .sidebar-section, .html-export-body, .ccss-preview, .custom-scrollbar';
+        let currentContainer = null;
+        let scrollTimer = null;
+
+        document.addEventListener('pointerover', function(e) {
+            const container = e.target?.closest ? e.target.closest(selector) : null;
+            if (container !== currentContainer) {
+                if (currentContainer) currentContainer.classList.remove('is-scrollbar-visible');
+                currentContainer = container;
+                if (currentContainer) currentContainer.classList.add('is-scrollbar-visible');
+            }
+        }, { passive: true });
+
+        document.addEventListener('pointerout', function(e) {
+            if (!e.relatedTarget && currentContainer) {
+                currentContainer.classList.remove('is-scrollbar-visible');
+                currentContainer = null;
+            }
+        }, { passive: true });
+
+        document.addEventListener('scroll', function(e) {
+            const target = e.target;
+            const container = target?.closest ? target.closest(selector) : target;
+            if (container && container.classList) {
+                container.classList.add('is-scrollbar-visible');
+                clearTimeout(scrollTimer);
+                scrollTimer = setTimeout(function() {
+                    if (currentContainer !== container) {
+                        container.classList.remove('is-scrollbar-visible');
+                    }
+                }, 400);
+            }
+        }, { capture: true, passive: true });
     }
 
     document.addEventListener('DOMContentLoaded', function() {
@@ -2528,6 +2614,7 @@ body.viewer-mode .resizable-container .resize-handle {
         initLinks();
         initBlockCopy();
         initBoxCopy();
+        initScrollbars();
     });
 })();
 `;

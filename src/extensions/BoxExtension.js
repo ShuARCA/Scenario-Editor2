@@ -40,6 +40,64 @@ const ICONS = {
 }
 
 /**
+ * 連続コピー時にOSのクリップボード履歴が両方のエントリを確実に記録するための待機時間 (ms)
+ */
+export const COPY_SEQUENCE_DELAY_MS = 150;
+
+/**
+ * 要素から表示テキストを取得する
+ * @param {HTMLElement|null} el
+ * @returns {string}
+ */
+function getElementText(el) {
+    if (!el) return '';
+    return el.innerText !== undefined ? el.innerText : (el.textContent || '');
+}
+
+/**
+ * ボックスのタイトルと本文を連続でクリップボードへコピーする
+ * タイトル表示設定が 'none' またはタイトルが空の場合はタイトルコピーを行わない
+ *
+ * @param {HTMLElement} boxEl - .box-container 要素
+ * @param {Object} [options]
+ * @param {string} [options.titleStyle] - タイトル表示設定 ('none' | 'inside' | 'on-border')
+ * @param {(text: string) => Promise<void>} [options.writeText] - クリップボード書き込み関数
+ * @param {number} [options.delayMs] - 連続コピー間の待機時間 (ms)
+ * @returns {Promise<boolean>} 本文コピーを実行できた場合 true
+ */
+export async function copyBoxSequence(boxEl, options = {}) {
+    if (!boxEl) return false;
+
+    const bodyEl = boxEl.querySelector(`.${CLASS_NAMES.BODY}`);
+    if (!bodyEl) return false;
+
+    const titleStyle = options.titleStyle ?? boxEl.getAttribute('data-title-style') ?? 'none';
+    const writeText = options.writeText ?? ((text) => navigator.clipboard.writeText(text));
+    const delayMs = options.delayMs ?? COPY_SEQUENCE_DELAY_MS;
+
+    // コピー処理①: タイトル表示が "なし" (none) 以外かつタイトルテキストがある場合のみ先にコピー
+    if (titleStyle !== 'none') {
+        const titleEl = boxEl.querySelector(`.${CLASS_NAMES.TITLE}`);
+        const titleText = getElementText(titleEl).trim();
+        if (titleText) {
+            try {
+                await writeText(titleText);
+                if (delayMs > 0) {
+                    await new Promise((resolve) => setTimeout(resolve, delayMs));
+                }
+            } catch (titleErr) {
+                console.warn('Title copy failed:', titleErr);
+            }
+        }
+    }
+
+    // コピー処理②: ボックス内テキストの全文コピー
+    const bodyText = getElementText(bodyEl);
+    await writeText(bodyText);
+    return true;
+}
+
+/**
  * BoxNodeView クラス
  * BoxContainer の NodeView を管理する
  */
@@ -70,6 +128,7 @@ class BoxNodeView {
         this.activePickerTarget = null; // 現在ピッカーで編集中のターゲット ('border' or 'background')
         this.activePickerElement = null; // 現在アクティブなピッカーのトリガー要素
         this.globalPickerContainer = document.getElementById('global-color-picker-container');
+        this._isCopying = false;
 
         // イベントハンドラをバインド（削除時に参照が必要なため）
         this.outsideClickHandler = (e) => {
@@ -323,42 +382,49 @@ class BoxNodeView {
         // 今回は実装をシンプルに保つため、トグル動作のみとする。
     }
 
-    _handleCopy() {
-        const bodyEl = this.dom.querySelector(`.${CLASS_NAMES.BODY}`);
-        if (bodyEl) {
-            const text = bodyEl.innerText;
-            navigator.clipboard.writeText(text).then(() => {
-                if (this.copyFeedbackTimer) {
-                    clearTimeout(this.copyFeedbackTimer);
-                }
-                if (this.copyResetIconTimer) {
-                    clearTimeout(this.copyResetIconTimer);
-                }
-                if (!this.copyBtn.dataset.originalIcon) {
-                    this.copyBtn.dataset.originalIcon = this.copyBtn.innerHTML;
-                }
-                this.copyBtn.innerHTML = ICONS.CHECK;
-                this.copyBtn.classList.add('copied');
+    async _handleCopy() {
+        if (this._isCopying) return;
+        this._isCopying = true;
 
-                this.copyFeedbackTimer = setTimeout(() => {
-                    const isHovered = this.dom.matches(':hover') || (this.dom.querySelector(':hover') !== null);
-                    if (isHovered) {
+        try {
+            const titleStyle = this.node.attrs.titleStyle || 'none';
+            const copied = await copyBoxSequence(this.dom, { titleStyle });
+            if (!copied) return;
+
+            if (this.copyFeedbackTimer) {
+                clearTimeout(this.copyFeedbackTimer);
+            }
+            if (this.copyResetIconTimer) {
+                clearTimeout(this.copyResetIconTimer);
+            }
+            if (!this.copyBtn.dataset.originalIcon) {
+                this.copyBtn.dataset.originalIcon = this.copyBtn.innerHTML;
+            }
+            this.copyBtn.innerHTML = ICONS.CHECK;
+            this.copyBtn.classList.add('copied');
+
+            this.copyFeedbackTimer = setTimeout(() => {
+                const isHovered = this.dom.matches(':hover') || (this.dom.querySelector(':hover') !== null);
+                if (isHovered) {
+                    this.copyBtn.innerHTML = this.copyBtn.dataset.originalIcon;
+                    this.copyBtn.classList.remove('copied');
+                    this.copyBtn.blur();
+                } else {
+                    // ホバー状態でなければ、まずフォーカスを解除してフェードアウトを開始
+                    this.copyBtn.blur();
+                    // フェードアウト完了後（完全に非表示になった後）に元のアイコン・スタイルへ復帰
+                    this.copyResetIconTimer = setTimeout(() => {
                         this.copyBtn.innerHTML = this.copyBtn.dataset.originalIcon;
                         this.copyBtn.classList.remove('copied');
-                        this.copyBtn.blur();
-                    } else {
-                        // ホバー状態でなければ、まずフォーカスを解除してフェードアウトを開始
-                        this.copyBtn.blur();
-                        // フェードアウト完了後（完全に非表示になった後）に元のアイコン・スタイルへ復帰
-                        this.copyResetIconTimer = setTimeout(() => {
-                            this.copyBtn.innerHTML = this.copyBtn.dataset.originalIcon;
-                            this.copyBtn.classList.remove('copied');
-                            this.copyResetIconTimer = null;
-                        }, 250);
-                    }
-                    this.copyFeedbackTimer = null;
-                }, 2000);
-            }).catch(err => console.error('Copy failed:', err));
+                        this.copyResetIconTimer = null;
+                    }, 250);
+                }
+                this.copyFeedbackTimer = null;
+            }, 2000);
+        } catch (err) {
+            console.error('Copy failed:', err);
+        } finally {
+            this._isCopying = false;
         }
     }
 

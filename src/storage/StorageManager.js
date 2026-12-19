@@ -59,6 +59,14 @@ export class StorageManager {
 
         // File System Access API のサポート状況
         this.supportsFileSystemAccess = 'showSaveFilePicker' in window;
+        /** @type {FileSystemFileHandle|null} 現在開いているローカルファイルのハンドル */
+        this.fileHandle = null;
+
+        /** @type {import('../start/RecentFilesManager.js').RecentFilesManager|null} */
+        this.recentFilesManager = null;
+
+        /** @type {import('../ui/ToastNotification.js').ToastNotification|null} トースト通知マネージャー */
+        this.toastNotification = null;
 
         this._init();
 
@@ -78,7 +86,7 @@ export class StorageManager {
     /**
      * ViewerExporter に必要な追加の依存を設定します。
      * main.js から呼び出されます。
-     * @param {Object} deps - { customCssManager, outlineManager }
+     * @param {Object} deps - { customCssManager, outlineManager, toastNotification }
      */
     setViewerExporterDeps(deps) {
         this.viewerExporter = new ViewerExporter({
@@ -87,7 +95,30 @@ export class StorageManager {
             settingsManager: this.settingsManager,
             customCssManager: deps.customCssManager,
             outlineManager: deps.outlineManager,
+            toastNotification: deps.toastNotification || this.toastNotification
         });
+    }
+
+    /**
+     * ToastNotification のインスタンスを設定します。
+     * @param {import('../ui/ToastNotification.js').ToastNotification} manager
+     */
+    setToastNotification(manager) {
+        this.toastNotification = manager;
+        if (this.viewerExporter && !this.viewerExporter.toastNotification) {
+            this.viewerExporter.toastNotification = manager;
+        }
+    }
+
+    /**
+     * トースト通知を表示します。
+     * @param {string} message
+     * @param {import('../ui/ToastNotification.js').ToastType} [type='success']
+     */
+    showToast(message, type = 'success') {
+        if (this.toastNotification) {
+            this.toastNotification.show(message, type);
+        }
     }
 
     /**
@@ -125,6 +156,14 @@ export class StorageManager {
     }
 
     /**
+     * RecentFilesManager のインスタンスを設定します。
+     * @param {import('../start/RecentFilesManager.js').RecentFilesManager} manager
+     */
+    setRecentFilesManager(manager) {
+        this.recentFilesManager = manager;
+    }
+
+    /**
      * イベントリスナーを初期化します。
      * @private
      */
@@ -135,13 +174,6 @@ export class StorageManager {
         // 非表示のファイル入力を作成（フォールバック用）
         this._createHiddenFileInput();
 
-        // キーボードショートカット
-        document.addEventListener('keydown', (e) => {
-            if (e.ctrlKey && e.key === 's') {
-                e.preventDefault();
-                this.save();
-            }
-        });
 
         // タイトル編集機能
         this._initTitleEditing();
@@ -398,6 +430,7 @@ export class StorageManager {
 
             const file = await handle.getFile();
             this.filename = file.name;
+            this.fileHandle = handle;
 
             // ファイルを処理
             await this._processLoadedFile(file);
@@ -405,11 +438,47 @@ export class StorageManager {
             // ファイル名を localStorage に保存
             localStorage.setItem('ieditweb-last-filename', file.name);
 
+            // 最近使ったファイルに追加
+            if (this.recentFilesManager) {
+                await this.recentFilesManager.addEntry(
+                    { filename: file.name, title: this.title, source: 'local' },
+                    handle
+                );
+            }
+
         } catch (error) {
             if (error.name === 'AbortError') {
                 // ユーザーがキャンセルした場合は何もしない
                 return;
             }
+            console.error('読み込みエラー:', error);
+            alert('読み込みに失敗しました: ' + error.message);
+        }
+    }
+
+    /**
+     * 指定された File オブジェクトからドキュメントを復元します。
+     * スタート画面の最近のファイル選択等から呼び出されます。
+     * @param {File} file 
+     * @param {FileSystemFileHandle|null} [handle=null] 
+     */
+    async loadFromFile(file, handle = null) {
+        if (!file) return;
+
+        this.filename = file.name;
+        this.fileHandle = handle;
+
+        try {
+            await this._processLoadedFile(file);
+            localStorage.setItem('ieditweb-last-filename', file.name);
+
+            if (this.recentFilesManager) {
+                await this.recentFilesManager.addEntry(
+                    { filename: file.name, title: this.title, source: 'local' },
+                    handle
+                );
+            }
+        } catch (error) {
             console.error('読み込みエラー:', error);
             alert('読み込みに失敗しました: ' + error.message);
         }
@@ -453,6 +522,7 @@ export class StorageManager {
                 if (this.dirtyStateManager) {
                     this.dirtyStateManager.markClean();
                 }
+                this.showToast('保存が完了しました', 'success');
             }
 
         } catch (error) {
@@ -488,15 +558,26 @@ export class StorageManager {
 
         // タイトルとファイル名を更新
         const newFilename = fileHandle.name;
+        this.fileHandle = fileHandle;
         const titleFromFilename = newFilename.replace(/\.zip$/i, '');
         this.setTitle(titleFromFilename);
 
         // ファイル名を localStorage に保存
         localStorage.setItem('ieditweb-last-filename', newFilename);
+
+        // 最近使ったファイルに追加
+        if (this.recentFilesManager) {
+            await this.recentFilesManager.addEntry(
+                { filename: newFilename, title: titleFromFilename, source: 'local' },
+                fileHandle
+            );
+        }
+
         console.log('ファイルを保存しました:', newFilename);
         if (this.dirtyStateManager) {
             this.dirtyStateManager.markClean();
         }
+        this.showToast('保存が完了しました', 'success');
     }
 
 
@@ -604,6 +685,14 @@ export class StorageManager {
             // ファイル名を localStorage に保存
             localStorage.setItem('ieditweb-last-filename', file.name);
 
+            // 最近使ったファイルに追加
+            if (this.recentFilesManager) {
+                await this.recentFilesManager.addEntry(
+                    { filename: file.name, title: this.title, source: 'local' },
+                    null
+                );
+            }
+
         } catch (error) {
             console.error('読み込みエラー:', error);
             alert('読み込みに失敗しました: ' + error.message);
@@ -631,7 +720,7 @@ export class StorageManager {
             await this._restoreEditorContent();
             await this._restoreFlowchartData();
 
-            alert('読み込み完了');
+            this.showToast('読み込みが完了しました', 'success');
         } finally {
             if (this.dirtyStateManager) {
                 this.dirtyStateManager.resume(true);
@@ -903,7 +992,7 @@ export class StorageManager {
                 const pdfTitle = file.name.replace(/\.pdf$/i, '');
                 this.setTitle(pdfTitle);
 
-                alert('PDFのインポートが完了しました。');
+                this.showToast('インポートが完了しました', 'success');
                 if (this.dirtyStateManager) {
                     this.dirtyStateManager.markDirty();
                 }
@@ -990,7 +1079,7 @@ export class StorageManager {
             this.currentDriveFileId = result.id;
 
             console.log('Google Drive に保存しました:', result.name, '(ID:', result.id, ')');
-            alert('Google Drive に保存しました: ' + result.name);
+            this.showToast('Google Driveに保存しました: ' + result.name, 'success');
             if (this.dirtyStateManager) {
                 this.dirtyStateManager.markClean();
             }

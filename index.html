@@ -29,6 +29,8 @@
     <link rel="stylesheet" href="styles/pdf-export.css">
     <link rel="stylesheet" href="styles/html-export.css">
     <link rel="stylesheet" href="styles/layer-manager.css">
+    <link rel="stylesheet" href="styles/start-screen.css">
+    <link rel="stylesheet" href="styles/toast.css">
     <script>
         /**
          * Service Worker登録
@@ -80,9 +82,9 @@
 
     <!-- Header -->
     <header id="toolbar">
-        <div id="toggleSidebar" title="アウトライン表示/非表示">
+        <div id="homeBtn" title="ホーム画面">
             <svg class="icon" viewBox="0 0 24 24">
-                <path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z" />
+                <path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" />
             </svg>
         </div>
         <div id="filename">無題のドキュメント</div>
@@ -176,39 +178,46 @@
         </div>
     </header>
 
+    <!-- アウトライン表示/非表示ボタン（エクスポートHTML準拠） -->
+    <button id="toggleSidebar" class="sidebar-toggle-fixed" title="アウトライン表示/非表示">
+        <svg class="icon" viewBox="0 0 24 24">
+            <path d="M3 6h18v2H3V6m0 5h18v2H3v-2m0 5h18v2H3v-2Z" />
+        </svg>
+    </button>
+
     <div id="container">
         <!-- Sidebar -->
         <aside id="sidebar">
             <div id="resizer"></div>
-            <div class="sidebar-section">
-                <div class="sidebar-section-header">
-                    <h3>アウトライン</h3>
-                    <div class="sidebar-section-actions">
-                        <button id="outline-layer-mgr-btn" class="sidebar-action-btn" title="表示・レイヤー管理">
-                            <svg class="icon" viewBox="0 0 24 24">
-                                <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none"
-                                    stroke="currentColor" stroke-width="2" stroke-linecap="round"
-                                    stroke-linejoin="round" />
-                            </svg>
-                        </button>
-                    </div>
+            <!-- 固定ヘッダー行（アウトライン切替ボタン・レイヤー管理ボタン） -->
+            <div class="sidebar-section-header">
+                <div class="sidebar-section-actions">
+                    <button id="outline-layer-mgr-btn" class="sidebar-action-btn" title="表示・レイヤー管理">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5" fill="none"
+                                stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" />
+                        </svg>
+                    </button>
                 </div>
+            </div>
+            <!-- レイヤー管理モード用列ヘッダー（スクロール固定） -->
+            <div id="layer-columns-header" class="layer-columns-header hidden">
+                <span class="col-title">項目</span>
+                <div class="col-action-headers">
+                    <span class="col-action-header" title="アウトライン表示/非表示">目次</span>
+                    <span class="col-action-header" title="ノード表示/非表示">ノード</span>
+                </div>
+            </div>
+            <div class="sidebar-section">
                 <!-- レイヤー管理モード用ツールバー -->
                 <div id="outline-layer-toolbar" class="outline-layer-toolbar hidden">
-                    <div class="layer-columns-header">
-                        <span class="col-title">項目</span>
-                        <div class="col-action-headers">
-                            <span class="col-action-header" title="アウトライン表示/非表示">目次</span>
-                            <span class="col-action-header" title="ノード表示/非表示">ノード</span>
-                        </div>
-                    </div>
                     <!-- 一括操作セクション（折りたたみ可能） -->
                     <div id="layer-batch-section" class="layer-batch-section">
                         <div id="layer-batch-header" class="layer-batch-header-item" title="クリックで一括操作を展開/折りたたみ">
                             <span class="col-title">一括操作</span>
                             <div id="layer-batch-toggle" class="outline-toggle"></div>
                         </div>
-                        <div id="layer-batch-list" class="layer-batch-list outline-item-row">
+                        <div id="layer-batch-list" class="layer-batch-list outline-item-row collapsed">
                             <!-- 動的生成: H1〜H4 の outline-item-row -->
                         </div>
                     </div>
@@ -673,11 +682,11 @@
         <div class="search-options">
             <label class="search-option" title="正規表現を使用">
                 <input type="checkbox" id="regex-mode-checkbox">
-                <span>.*</span>
+                <span>正規表現を使用</span>
             </label>
             <label class="search-option" title="大文字/小文字を区別">
                 <input type="checkbox" id="case-sensitive-checkbox">
-                <span>Aa</span>
+                <span>大文字/小文字を区別</span>
             </label>
         </div>
     </div>
@@ -686,16 +695,77 @@
     <div id="settings-modal" class="hidden">
         <div class="settings-content settings-2pane">
             <div class="settings-header">
-                <h2>設定</h2>
-                <button id="close-settings-btn" class="close-btn">×</button>
+                <button id="settings-back-btn" class="settings-back-btn" title="メニューに戻る">
+                    <svg viewBox="0 0 24 24" width="20" height="20">
+                        <path d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"
+                            fill="currentColor" />
+                    </svg>
+                </button>
+                <div class="settings-header-title">
+                    <h2 id="settings-header-text">設定</h2>
+                </div>
+                <button id="close-settings-btn" class="close-btn" title="閉じる">×</button>
             </div>
             <div class="settings-body-container">
                 <!-- Sidebar -->
                 <div class="settings-sidebar">
                     <div class="settings-sidebar-group">
-                        <button class="settings-tab-btn active" data-tab="tab-user-settings">ユーザー設定</button>
-                        <button class="settings-tab-btn" data-tab="tab-file-settings">ファイル設定</button>
-                        <button class="settings-tab-btn" data-tab="tab-custom-css">カスタムCSS</button>
+                        <button class="settings-tab-btn active" data-tab="tab-user-settings">
+                            <div class="settings-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M12,4A4,4 0 0,1 16,8A4,4 0 0,1 12,12A4,4 0 0,1 8,8A4,4 0 0,1 12,4M12,14C16.42,14 20,15.79 20,18V20H4V18C4,15.79 7.58,14 12,14Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>ユーザー設定</span>
+                            </div>
+                            <svg class="settings-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="settings-tab-btn" data-tab="tab-file-settings">
+                            <div class="settings-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>ファイル設定</span>
+                            </div>
+                            <svg class="settings-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="settings-tab-btn" data-tab="tab-custom-css">
+                            <div class="settings-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M9.4,16.6L4.8,12L9.4,7.4L8,6L2,12L8,18L9.4,16.6M14.6,16.6L19.2,12L14.6,7.4L16,6L22,12L16,18L14.6,16.6Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>カスタムCSS</span>
+                            </div>
+                            <svg class="settings-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="settings-tab-btn" data-tab="tab-shortcuts">
+                            <div class="settings-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M20,5H4C2.89,5 2,5.89 2,7V17A2,2 0 0,0 4,19H20A2,2 0 0,0 22,17V7C22,5.89 21.1,5 20,5M11,8H13V10H11V8M11,11H13V13H11V11M8,8H10V10H8V8M8,11H10V13H8V11M7,13H5V11H7V13M7,10H5V8H7V10M16,17H8V15H16V17M16,13H14V11H16V13M16,10H14V8H16V10M19,13H17V11H19V13M19,10H17V8H19V10Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>ショートカット</span>
+                            </div>
+                            <svg class="settings-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
                     </div>
                 </div>
 
@@ -743,6 +813,18 @@
                                 <option value="system">システムフォント</option>
                             </select>
                         </div>
+                        <div class="setting-item">
+                            <label for="scrollbar-color-type">スクロールバーの色</label>
+                            <div style="display: flex; align-items: center; gap: 8px;">
+                                <select id="scrollbar-color-type">
+                                    <option value="default">デフォルト</option>
+                                    <option value="custom">カスタム</option>
+                                </select>
+                                <span id="scrollbar-custom-color" class="color-swatch hidden"
+                                    style="--swatch-color: #578a3dff" data-color="#578a3dff"
+                                    title="スクロールバーのカスタム色"></span>
+                            </div>
+                        </div>
 
                         <div class="setting-item setting-toggle">
                             <label class="toggle-label">
@@ -785,6 +867,9 @@
                         <!-- CustomCssEditor.js が内部を描画 -->
                         <div id="custom-css-editor-mount"></div>
                     </div>
+
+                    <!-- ショートカット設定タブ -->
+                    <div class="settings-tab-content hidden" id="tab-shortcuts"></div>
                 </div>
             </div>
             <div class="settings-footer">
@@ -798,94 +883,304 @@
 
     <!-- Flowchart Context Menu -->
     <div id="flowchart-context-menu" class="context-menu hidden">
-        <!-- シェイプ用の編集フォーム -->
+        <!-- 複数選択時の整列・サイズ調整セクション -->
+        <div id="shape-align-section" class="context-menu-section hidden">
+            <div class="context-menu-btn-group" title="水平整列">
+                <button type="button" class="ctx-icon-btn" data-action="align-left" title="左揃え">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M2,22V2H4V22H2Zm4-5V14H16v3H6Zm0-7V7H22v3H6Z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" data-action="align-center-h" title="水平中央揃え">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M11,22V17H6V14h5V10H3V7h8V2h2V7h8v3H13v4h5v3H13v5H11Z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" data-action="align-right" title="右揃え">
+                    <svg class="icon" viewBox="0 0 24 24">
+                        <path d="M20,22V2h2V22H20ZM8,17V14H18v3H8ZM2,10V7H18v3H2Z" />
+                    </svg>
+                </button>
+            </div>
+            <div class="context-menu-btn-group" title="垂直整列">
+                <button type="button" class="ctx-icon-btn" data-action="align-top" title="上揃え">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M7,22V6h3V22H7Zm7-6V6h3V16H14ZM2,4V2H22V4H2Z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" data-action="align-center-v" title="垂直中央揃え">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M7,21V13H2V11H7V3h3v8h4V6h3v5h5v2H17v5H14V13H10v8H7Z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" data-action="align-bottom" title="下揃え">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2,22V20H22v2H2Zm5-4V2h3V18H7Zm7,0V8h3V18H14Z" />
+                    </svg>
+                </button>
+            </div>
+            <div class="context-menu-btn-group" title="サイズ調整">
+                <button type="button" class="ctx-icon-btn" data-action="match-width" title="等幅（右クリックしたノードに合わせる）">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M3 5h2v14H3V5zm16 0h2v14h-2V5zm-11 6h8V9l3 3-3 3v-2H8v2l-3-3 3-3v2z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" data-action="match-height" title="等高さ（右クリックしたノードに合わせる）">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M5 3h14v2H5V3zm0 16h14v2H5v-2zm6-11v8H9l3 3 3-3h-2V8h2l-3-3-3 3h2z" />
+                    </svg>
+                </button>
+            </div>
+            <div class="context-menu-btn-group" title="等間隔配置（3ノード以上）">
+                <button type="button" class="ctx-icon-btn" id="ctx-distribute-h-btn" data-action="distribute-h"
+                    title="水平方向に等間隔整列">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M20,22V2h2V22H20ZM2,22V2H4V22H2Zm12-5V7h3V17H14ZM7,17V7h3V17H7Z" />
+                    </svg>
+                </button>
+                <button type="button" class="ctx-icon-btn" id="ctx-distribute-v-btn" data-action="distribute-v"
+                    title="垂直方向に等間隔整列">
+                    <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                        <path d="M2,4V2H22V4H2ZM2,22V20H22v2H2ZM7,10V7H17v3H7Zm0,7V14H17v3H7Z" />
+                    </svg>
+                </button>
+            </div>
+        </div>
+        <div id="shape-align-separator" class="context-menu-separator hidden"></div>
+
+        <!-- シェイプ用の編集セクション -->
         <div id="shape-edit-section" class="context-menu-section">
-            <div class="context-menu-title">ノード スタイル</div>
-            <div class="context-menu-form">
-                <div class="context-menu-row">
-                    <label>背景色</label>
-                    <div id="ctx-shape-bg" class="color-swatch" tabindex="0"></div>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-shape-bg" title="背景色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M8.65,20.5L2.5,14.35Q2.25,14.1 2.13,13.8T2,13.18t0.13-0.63T2.5,12L8.25,6.27L5.6,3.63L7.15,2l10,10q0.25,0.25 0.36,0.55q0.11,0.3 0.11,0.63T17.51,13.8t-0.36,0.55L11,20.5q-0.25,0.25-0.55,0.38T9.83,21T9.2,20.88T8.65,20.5ZM9.83,7.85L4.48,13.2h10.7L9.83,7.85ZM19.8,21q-0.9,0-1.52-0.64T17.65,18.8q0-0.68 0.34-1.28q0.34-0.6 0.76-1.17L19.8,15l1.1,1.35q0.4,0.57 0.75,1.17Q22,18.13 22,18.8q0,0.93-0.65,1.56T19.8,21Z" />
+                </svg>
+            </button>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-shape-border" title="枠線色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M5,19H6.43L16.2,9.23L14.78,7.8L5,17.58V19ZM3,21V16.75L16.2,3.57q0.3-0.28 0.66-0.43T17.63,3q0.4,0 0.78,0.15T19.05,3.6L20.43,5q0.3,0.27 0.44,0.65T21,6.4q0,0.4-0.14,0.76T20.43,7.82L7.25,21H3ZM19,6.4L17.6,5L19,6.4ZM15.48,8.52L14.78,7.8L16.2,9.23l-0.72-0.7Z" />
+                </svg>
+            </button>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-shape-text" title="文字色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M2,24V20H22v4H2Zm3.5-7L10.75,3h2.5L18.5,17H16.1l-1.25-3.6H9.2L7.9,17H5.5Zm4.4-5.6h4.2L12.05,5.6h-0.1L9.9,11.4Z" />
+                </svg>
+            </button>
+
+            <!-- 形状ドロップダウン -->
+            <div class="dropdown-container" id="ctx-shape-type-container">
+                <button type="button" class="ctx-icon-btn dropdown-trigger" id="ctx-shape-type-trigger" title="形状">
+                    <span class="trigger-icon">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="5" width="18" height="14" rx="4" />
+                        </svg>
+                    </span>
+                    <svg class="icon" viewBox="0 -960 960 960" style="width: 14px; margin-left: 2px;">
+                        <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
+                    </svg>
+                </button>
+                <div class="dropdown-menu">
+                    <button type="button" class="dropdown-item" data-value="rounded" title="角丸">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="5" width="18" height="14" rx="4" />
+                        </svg>
+                        <span>角丸</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="rectangle" title="四角">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <rect x="3" y="5" width="18" height="14" />
+                        </svg>
+                        <span>四角</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="circle" title="円">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <circle cx="12" cy="12" r="8" />
+                        </svg>
+                        <span>円</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="diamond" title="ひし形">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <polygon points="12,3 21,12 12,21 3,12" />
+                        </svg>
+                        <span>ひし形</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="underline" title="下線">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path
+                                d="M3,21V19H21v2H3Zm0-4V15H5v2H3Zm0-4V11H5v2H3ZM3,9V7H5V9H3ZM3,5V3H5V5H3Zm4,8V11H9v2H7ZM7,5V3H9V5H7Zm4,12V15h2v2H11Zm0-4V11h2v2H11Zm0-4V7h2V9H11Zm0-4V3h2V5H11Zm4,8V11h2v2H15Zm0-8V3h2V5H15Zm4,12V15h2v2H19Zm0-4V11h2v2H19Zm0-4V7h2V9H19Zm0-4V3h2V5H19Z" />
+                        </svg>
+                        <span>下線</span>
+                    </button>
                 </div>
-                <div class="context-menu-row">
-                    <label>枠線色</label>
-                    <div id="ctx-shape-border" class="color-swatch" tabindex="0"></div>
+                <select id="ctx-shape-type" style="display: none;">
+                    <option value="rounded">角丸</option>
+                    <option value="rectangle">四角</option>
+                    <option value="circle">円</option>
+                    <option value="diamond">ひし形</option>
+                    <option value="underline">下線</option>
+                </select>
+            </div>
+
+            <!-- グループ表示モードドロップダウン -->
+            <div class="dropdown-container hidden" id="ctx-group-mode-row">
+                <button type="button" class="ctx-icon-btn dropdown-trigger" id="ctx-group-mode-trigger" title="グループ表示">
+                    <span class="trigger-icon">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path
+                                d="M6,17H18V14H6v3ZM4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4H20q0.83,0 1.41,0.59Q22,5.18 22,6V18q0,0.82-0.59,1.41T20,20H4Zm0-2H20V6H4V18Zm0,0V6V18Z" />
+                        </svg>
+                    </span>
+                    <svg class="icon" viewBox="0 -960 960 960" style="width: 14px; margin-left: 2px;">
+                        <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
+                    </svg>
+                </button>
+                <div class="dropdown-menu">
+                    <button type="button" class="dropdown-item" data-value="inline" title="常に表示">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path
+                                d="M6,17H18V14H6v3ZM4,20q-0.82,0-1.41-0.59T2,18V6Q2,5.18 2.59,4.59T4,4H20q0.83,0 1.41,0.59Q22,5.18 22,6V18q0,0.82-0.59,1.41T20,20H4Zm0-2H20V6H4V18Zm0,0V6V18Z" />
+                        </svg>
+                        <span>常に表示</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="overlay" title="オーバーレイ">
+                        <svg class="icon" viewBox="0 0 24 24">
+                            <path
+                                d="M8,16H20V6H8V16Zm0,2q-0.82,0-1.41-0.59T6,16V4Q6,3.17 6.59,2.59T8,2H20q0.83,0 1.41,0.59T22,4V16q0,0.82-0.59,1.41T20,18H8ZM4,22q-0.82,0-1.41-0.59T2,20V6H4V20H18v2H4ZM8,4V16V4Z" />
+                        </svg>
+                        <span>オーバーレイ</span>
+                    </button>
                 </div>
-                <div class="context-menu-row">
-                    <label>形状</label>
-                    <select id="ctx-shape-type">
-                        <option value="rounded">角丸</option>
-                        <option value="rectangle">四角</option>
-                        <option value="circle">円</option>
-                        <option value="diamond">ひし形</option>
-                        <option value="underline">下線</option>
-                    </select>
-                </div>
-                <div class="context-menu-row" id="ctx-group-mode-row">
-                    <label>グループ</label>
-                    <select id="ctx-group-mode">
-                        <option value="inline">常に表示</option>
-                        <option value="overlay">オーバーレイ</option>
-                    </select>
-                </div>
-                <div class="context-menu-row">
-                    <label>文字色</label>
-                    <div id="ctx-shape-text" class="color-swatch" tabindex="0"></div>
-                </div>
+                <select id="ctx-group-mode" style="display: none;">
+                    <option value="inline">常に表示</option>
+                    <option value="overlay">オーバーレイ</option>
+                </select>
             </div>
         </div>
 
-        <!-- 接続線用の編集フォーム -->
+        <!-- 接続線用の編集セクション -->
         <div id="connection-edit-section" class="context-menu-section hidden">
-            <div class="context-menu-title">線 スタイル</div>
-            <div class="context-menu-form">
-                <div class="context-menu-row">
-                    <label>スタイル</label>
-                    <select id="ctx-connection-style">
-                        <option value="solid">実線</option>
-                        <option value="dashed">点線</option>
-                    </select>
+            <!-- 線色 -->
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-connection-color" title="線色">
+                <svg class="icon" viewBox="0 0 24 24" fill="currentColor">
+                    <path
+                        d="M2,24V20H22v4H2Zm4-8H7.4l7.8-7.78L14.48,7.5l-0.7-0.7L6,14.6V16ZM4,18V13.75L15.2,2.57q0.28-0.28 0.64-0.43T16.6,2t0.77,0.15T18.05,2.6L19.43,4q0.3,0.27 0.44,0.65T20,5.43q0,0.38-0.14,0.74T19.43,6.82L8.25,18H4ZM18,5.4L16.6,4L18,5.4ZM15.2,8.23L14.48,7.5l-0.7-0.7L15.2,8.23Z" />
+                </svg>
+            </button>
+
+            <!-- 線種ドロップダウン -->
+            <div class="dropdown-container" id="ctx-conn-style-container">
+                <button type="button" class="ctx-icon-btn dropdown-trigger" id="ctx-conn-style-trigger" title="線種">
+                    <span class="trigger-icon">
+                        <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="12" x2="21" y2="12" />
+                        </svg>
+                    </span>
+                    <svg class="icon" viewBox="0 -960 960 960" style="width: 14px; margin-left: 2px;">
+                        <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
+                    </svg>
+                </button>
+                <div class="dropdown-menu">
+                    <button type="button" class="dropdown-item" data-value="solid" title="実線">
+                        <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <line x1="3" y1="12" x2="21" y2="12" />
+                        </svg>
+                        <span>実線</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="dashed" title="点線">
+                        <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"
+                            stroke-dasharray="4 3">
+                            <line x1="3" y1="12" x2="21" y2="12" />
+                        </svg>
+                        <span>点線</span>
+                    </button>
                 </div>
-                <div class="context-menu-row">
-                    <label>先端</label>
-                    <select id="ctx-connection-arrow">
-                        <option value="end">片側矢印</option>
-                        <option value="none">矢印なし</option>
-                        <option value="both">両側矢印</option>
-                    </select>
-                </div>
-                <div class="context-menu-row">
-                    <label>線色</label>
-                    <div id="ctx-connection-color" class="color-swatch" tabindex="0"></div>
-                </div>
-                <div class="context-menu-row">
-                    <label>ラベル</label>
-                    <input type="text" id="ctx-connection-label" placeholder="テキスト入力">
-                </div>
+                <select id="ctx-connection-style" style="display: none;">
+                    <option value="solid">実線</option>
+                    <option value="dashed">点線</option>
+                </select>
             </div>
+
+            <!-- 先端矢印ドロップダウン -->
+            <div class="dropdown-container" id="ctx-conn-arrow-container">
+                <button type="button" class="ctx-icon-btn dropdown-trigger" id="ctx-conn-arrow-trigger" title="先端矢印">
+                    <span class="trigger-icon">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 12h16m-6-6 6 6-6 6" />
+                        </svg>
+                    </span>
+                    <svg class="icon" viewBox="0 -960 960 960" style="width: 14px; margin-left: 2px;">
+                        <path d="M480-344 240-584l56-56 184 184 184-184 56 56-240 240Z" />
+                    </svg>
+                </button>
+                <div class="dropdown-menu">
+                    <button type="button" class="dropdown-item" data-value="end" title="片側矢印">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 12h16m-6-6 6 6-6 6" />
+                        </svg>
+                        <span>片側矢印</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="none" title="矢印なし">
+                        <svg class="icon" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <line x1="4" y1="12" x2="20" y2="12" />
+                        </svg>
+                        <span>矢印なし</span>
+                    </button>
+                    <button type="button" class="dropdown-item" data-value="both" title="両側矢印">
+                        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                            <path d="M4 12h16M9 7 4 12l5 5m6-10 5 5-5 5" />
+                        </svg>
+                        <span>両側矢印</span>
+                    </button>
+                </div>
+                <select id="ctx-connection-arrow" style="display: none;">
+                    <option value="end">片側矢印</option>
+                    <option value="none">矢印なし</option>
+                    <option value="both">両側矢印</option>
+                </select>
+            </div>
+
+            <!-- ラベル入力 -->
+            <input type="text" id="ctx-connection-label" class="context-menu-input" placeholder="ラベル" title="接続線ラベル">
         </div>
 
-        <!-- オーバーレイキャンバス用スタイル編集フォーム -->
+        <!-- オーバーレイキャンバス用スタイル編集セクション -->
         <div id="overlay-edit-section" class="context-menu-section hidden">
-            <div class="context-menu-title">グループエリア スタイル</div>
-            <div class="context-menu-form">
-                <div class="context-menu-row">
-                    <label>背景色</label>
-                    <div id="ctx-overlay-bg" class="color-swatch" tabindex="0"></div>
-                </div>
-                <div class="context-menu-row">
-                    <label>枠線色</label>
-                    <div id="ctx-overlay-border" class="color-swatch" tabindex="0"></div>
-                </div>
-                <div class="context-menu-row">
-                    <label>文字色</label>
-                    <div id="ctx-overlay-text" class="color-swatch" tabindex="0"></div>
-                </div>
-            </div>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-overlay-bg" title="背景色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M8.65,20.5L2.5,14.35Q2.25,14.1 2.13,13.8T2,13.18t0.13-0.63T2.5,12L8.25,6.27L5.6,3.63L7.15,2l10,10q0.25,0.25 0.36,0.55q0.11,0.3 0.11,0.63T17.51,13.8t-0.36,0.55L11,20.5q-0.25,0.25-0.55,0.38T9.83,21T9.2,20.88T8.65,20.5ZM9.83,7.85L4.48,13.2h10.7L9.83,7.85ZM19.8,21q-0.9,0-1.52-0.64T17.65,18.8q0-0.68 0.34-1.28q0.34-0.6 0.76-1.17L19.8,15l1.1,1.35q0.4,0.57 0.75,1.17Q22,18.13 22,18.8q0,0.93-0.65,1.56T19.8,21Z" />
+                </svg>
+            </button>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-overlay-border" title="枠線色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M5,19H6.43L16.2,9.23L14.78,7.8L5,17.58V19ZM3,21V16.75L16.2,3.57q0.3-0.28 0.66-0.43T17.63,3q0.4,0 0.78,0.15T19.05,3.6L20.43,5q0.3,0.27 0.44,0.65T21,6.4q0,0.4-0.14,0.76T20.43,7.82L7.25,21H3ZM19,6.4L17.6,5L19,6.4ZM15.48,8.52L14.78,7.8L16.2,9.23l-0.72-0.7Z" />
+                </svg>
+            </button>
+            <button type="button" class="ctx-icon-btn ctx-color-btn" id="ctx-overlay-text" title="文字色">
+                <svg class="icon" viewBox="0 0 24 24">
+                    <path
+                        d="M2,24V20H22v4H2Zm3.5-7L10.75,3h2.5L18.5,17H16.1l-1.25-3.6H9.2L7.9,17H5.5Zm4.4-5.6h4.2L12.05,5.6h-0.1L9.9,11.4Z" />
+                </svg>
+            </button>
         </div>
 
-        <div class="context-menu-separator"></div>
-        <div id="ctx-shape-hide-item" class="context-menu-item" data-action="hideNode">ノードを非表示</div>
-        <div class="context-menu-item delete" data-action="delete">削除</div>
+        <div id="ctx-bottom-separator" class="context-menu-separator"></div>
+        <button type="button" id="ctx-shape-hide-item" class="ctx-icon-btn btn-danger-hover context-menu-item"
+            data-action="hideNode" title="ノードを非表示">
+            <svg class="icon" viewBox="0 -960 960 960">
+                <path
+                    d="M 792 -56 L 624 -222 q -35 11 -70.5 16.5 T 480 -200 q -151 0 -269 -83.5 T 40 -500 q 21 -53 53 -98.5 t 73 -81.5 L 56 -792 l 56 -56 l 736 736 l -56 56 Z M 480 -320 q 11 0 20.5 -1 t 20.5 -4 L 305 -541 q -3 11 -4 20.5 t -1 20.5 q 0 75 52.5 127.5 T 480 -320 Z m 292 18 L 645 -428 q 7 -17 11 -34.5 t 4 -37.5 q 0 -75 -52.5 -127.5 T 480 -680 q -20 0 -37.5 4 T 408 -664 L 306 -766 q 41 -17 84 -25.5 t 90 -8.5 q 151 0 269 83.5 T 920 -500 q -23 59 -60.5 109.5 T 772 -302 Z M 587 -486 L 467 -606 q 28 -5 51.5 4.5 T 559 -574 q 17 18 24.5 41.5 T 587 -486 Z" />
+            </svg>
+        </button>
+        <button type="button" class="ctx-icon-btn btn-danger-hover context-menu-item delete" data-action="delete"
+            title="削除">
+            <svg class="icon" viewBox="0 0 24 24">
+                <path d="M19,4H15.5L14.5,3H9.5L8.5,4H5V6H19M6,19A2,2 0 0,0 8,21H16A2,2 0 0,0 18,19V7H6V19Z" />
+            </svg>
+        </button>
     </div>
 
     <div id="global-color-picker-container" style="position: absolute; display: none; z-index: 10000;"></div>
@@ -990,6 +1285,170 @@
             <div class="html-export-footer">
                 <button id="cancel-html-export-btn" class="secondary-btn">キャンセル</button>
                 <button id="exec-html-export-btn" class="primary-btn">エクスポート実行</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Start Modal -->
+    <div id="start-modal" class="hidden">
+        <div class="start-content">
+            <div class="start-header">
+                <button id="start-back-btn" class="start-back-btn" title="メニューに戻る">
+                    <svg viewBox="0 0 24 24" width="20" height="20">
+                        <path d="M20,11V13H8L13.5,18.5L12.08,19.92L4.16,12L12.08,4.08L13.5,5.5L8,11H20Z"
+                            fill="currentColor" />
+                    </svg>
+                </button>
+                <div class="start-header-title">
+                    <svg class="start-logo-icon" viewBox="0 0 24 24" width="22" height="22">
+                        <path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" fill="currentColor" />
+                    </svg>
+                    <h2 id="start-header-text">Tsumugi</h2>
+                </div>
+                <button id="close-start-btn" class="close-btn" title="閉じる">×</button>
+            </div>
+            <div class="start-body-container">
+                <!-- サイドバー -->
+                <div class="start-sidebar">
+                    <div class="start-sidebar-group">
+                        <button class="start-tab-btn active" data-tab="start-tab-home">
+                            <div class="start-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path d="M10,20V14H14V20H19V12H22L12,3L2,12H5V20H10Z" fill="currentColor" />
+                                </svg>
+                                <span>ホーム</span>
+                            </div>
+                            <svg class="start-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="start-tab-btn" data-tab="start-tab-drive">
+                            <div class="start-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M7.71,3.5L1.15,15L4.58,21L11.13,9.5M9.73,15L6.3,21H19.42L22.85,15M22.28,14L15.42,2H8.58L8.57,2L15.43,14"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>Google ドライブ</span>
+                            </div>
+                            <svg class="start-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                    </div>
+                    <div class="start-sidebar-divider"></div>
+                    <div class="start-sidebar-group">
+                        <button class="start-tab-btn" data-tab="start-tab-help">
+                            <div class="start-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M11,18H13V16H11V18M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,6A4,4 0 0,0 8,10H10A2,2 0 0,1 12,8A2,2 0 0,1 14,10C14,12 11,11.75 11,15H13C13,12.75 16,12.5 16,10A4,4 0 0,0 12,6Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>ヘルプ</span>
+                            </div>
+                            <svg class="start-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="start-tab-btn" data-tab="start-tab-terms">
+                            <div class="start-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M14,2H6A2,2 0 0,0 4,4V20A2,2 0 0,0 6,22H18A2,2 0 0,0 20,20V8L14,2M18,20H6V4H13V9H18V20M16,11V18H8V11H16M10,13V16H14V13H10Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>利用規約</span>
+                            </div>
+                            <svg class="start-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                        <button class="start-tab-btn" data-tab="start-tab-version">
+                            <div class="start-tab-btn-content">
+                                <svg class="icon" viewBox="0 0 24 24" width="16" height="16">
+                                    <path
+                                        d="M11,9H13V7H11M12,20C7.59,20 4,16.41 4,12C4,7.59 7.59,4 12,4C16.41,4 20,7.59 20,12C20,16.41 16.41,20 12,20M12,2A10,10 0 0,0 2,12A10,10 0 0,0 12,22A10,10 0 0,0 22,12A10,10 0 0,0 12,2M11,17H13V11H11V17Z"
+                                        fill="currentColor" />
+                                </svg>
+                                <span>バージョン情報</span>
+                            </div>
+                            <svg class="start-tab-arrow" viewBox="0 0 24 24" width="16" height="16">
+                                <path d="M8.59,16.58L13.17,12L8.59,7.41L10,6L16,12L10,18L8.59,16.58Z"
+                                    fill="currentColor" />
+                            </svg>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- メインエリア -->
+                <div class="start-main-area">
+                    <!-- ホームタブ -->
+                    <div class="start-tab-content active" id="start-tab-home">
+                        <div class="start-action-grid">
+                            <div class="start-action-card start-action-card-primary" id="start-action-new" role="button"
+                                tabindex="0">
+                                <div class="start-action-icon">
+                                    <svg viewBox="0 0 24 24" width="20" height="20">
+                                        <path d="M19,13H13V19H11V13H5V11H11V5H13V11H19V13Z" fill="currentColor" />
+                                    </svg>
+                                </div>
+                                <div class="start-action-text">
+                                    <span class="start-action-title">新規作成</span>
+                                </div>
+                            </div>
+                            <div class="start-action-card" id="start-action-open" role="button" tabindex="0">
+                                <div class="start-action-icon">
+                                    <svg viewBox="0 0 24 24" width="20" height="20">
+                                        <path
+                                            d="M19,20H4C2.89,20 2,19.1 2,18V6C2,4.89 2.89,4 4,4H10L12,6H19A2,2 0 0,1 21,8H21L4,8V18L6.14,10H23.21L20.93,18.5C20.7,19.37 19.92,20 19,20Z"
+                                            fill="currentColor" />
+                                    </svg>
+                                </div>
+                                <div class="start-action-text">
+                                    <span class="start-action-title">ファイルを開く</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="start-recent-header">
+                            <h4 class="start-recent-title">最近使ったファイル</h4>
+                            <button id="start-clear-recent-btn" class="start-recent-clear-btn"
+                                title="履歴をすべて削除">履歴をクリア</button>
+                        </div>
+
+                        <div id="start-recent-list" class="start-recent-list">
+                            <!-- RecentFilesManager が動的に描画 -->
+                        </div>
+                    </div>
+
+                    <!-- Google ドライブタブ -->
+                    <div class="start-tab-content hidden" id="start-tab-drive">
+                        <div id="start-drive-mount"></div>
+                    </div>
+
+                    <!-- ヘルプタブ -->
+                    <div class="start-tab-content hidden" id="start-tab-help">
+                        <div id="start-help-mount"></div>
+                    </div>
+
+                    <!-- 利用規約タブ -->
+                    <div class="start-tab-content hidden" id="start-tab-terms">
+                        <h3>利用規約（仮）</h3>
+                        <div class="start-terms-container" id="start-terms-container">
+                            <!-- StartScreen または静的HTMLで展開 -->
+                        </div>
+                    </div>
+
+                    <!-- バージョン情報タブ -->
+                    <div class="start-tab-content hidden" id="start-tab-version">
+                        <div id="start-version-mount"></div>
+                    </div>
+                </div>
             </div>
         </div>
     </div>

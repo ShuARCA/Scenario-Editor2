@@ -119,18 +119,431 @@ export const CONFIG = {
     // キーボードショートカット設定
     // =====================================================
     /**
-     * ショートカットキー設定
-     * - key: KeyboardEvent.key の値
-     * - ctrlKey, shiftKey, altKey: 修飾キー（デフォルト: false）
-     * - action: アクション識別子
-     * - context: ショートカットが有効なコンテキスト
+     * カスタマイズ可能なショートカットキーのマスター定義
      */
-    SHORTCUTS: {
-        OUTLINE: [
-            { key: 'ArrowLeft', ctrlKey: true, action: 'promote', label: '階層を上げる' },
-            { key: 'ArrowRight', ctrlKey: true, action: 'demote', label: '階層を下げる' },
-            { key: 'ArrowUp', ctrlKey: true, action: 'moveUp', label: '上へ移動' },
-            { key: 'ArrowDown', ctrlKey: true, action: 'moveDown', label: '下へ移動' }
-        ]
-    }
+    SHORTCUTS: [
+        // --- 基本操作 ---
+        {
+            id: 'app:save',
+            label: '保存',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 's', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:search',
+            label: '検索パネル表示',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'f', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:replace',
+            label: '置換パネル表示',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'h', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:findNext',
+            label: '次を検索',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'F3', ctrlKey: false, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:findPrev',
+            label: '前を検索',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'F3', ctrlKey: false, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'app:openSettings',
+            label: '設定画面表示',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: ',', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:toggleLock',
+            label: '編集ロック切替',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'l', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'app:openFile',
+            label: 'ファイルを開く',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'o', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'app:exportHtml',
+            label: 'HTMLエクスポート',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'h', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'app:exportPdf',
+            label: 'PDFエクスポート',
+            category: 'app',
+            categoryLabel: '基本操作',
+            scope: 'global',
+            defaultKey: { key: 'p', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+
+        // --- アウトライン操作 ---
+        {
+            id: 'outline:promote',
+            label: '見出しレベルを上げる',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'outline',
+            defaultKey: { key: 'ArrowLeft', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'outline:demote',
+            label: '見出しレベルを下げる',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'outline',
+            defaultKey: { key: 'ArrowRight', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'outline:moveUp',
+            label: '上へ移動',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'outline',
+            defaultKey: { key: 'ArrowUp', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'outline:moveDown',
+            label: '下へ移動',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'outline',
+            defaultKey: { key: 'ArrowDown', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'outline:toggleSidebar',
+            label: 'サイドバー開閉',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'global',
+            defaultKey: { key: 's', ctrlKey: false, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'outline:toggleLayerMode',
+            label: '表示・レイヤー管理切替',
+            category: 'outline',
+            categoryLabel: 'アウトライン操作',
+            scope: 'global',
+            defaultKey: { key: 'l', ctrlKey: false, shiftKey: false, altKey: true }
+        },
+
+        // --- エディタ書式 ---
+        {
+            id: 'editor:bold',
+            label: '太字',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'b', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:italic',
+            label: '斜体',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'i', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:underline',
+            label: '下線',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'u', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:strike',
+            label: '取り消し線',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'x', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:code',
+            label: 'インラインコード',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'e', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:box',
+            label: '囲み枠 (ボックス)',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'c', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'editor:blockquote',
+            label: '引用ブロック',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'b', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:clearFormatting',
+            label: '書式のクリア',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: '\\', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:horizontalRule',
+            label: '水平線 (区切り線)',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: '-', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:ruby',
+            label: 'ルビ入力パネル',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'r', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:link',
+            label: 'リンク設定パネル',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'k', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:comment',
+            label: 'コメント追加パネル',
+            category: 'editorFormat',
+            categoryLabel: 'エディタ書式',
+            scope: 'editor',
+            defaultKey: { key: 'm', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+
+        // --- 見出し ---
+        {
+            id: 'editor:heading1',
+            label: '見出し 1',
+            category: 'editorHeading',
+            categoryLabel: '見出し',
+            scope: 'editor',
+            defaultKey: { key: '1', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'editor:heading2',
+            label: '見出し 2',
+            category: 'editorHeading',
+            categoryLabel: '見出し',
+            scope: 'editor',
+            defaultKey: { key: '2', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'editor:heading3',
+            label: '見出し 3',
+            category: 'editorHeading',
+            categoryLabel: '見出し',
+            scope: 'editor',
+            defaultKey: { key: '3', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'editor:heading4',
+            label: '見出し 4',
+            category: 'editorHeading',
+            categoryLabel: '見出し',
+            scope: 'editor',
+            defaultKey: { key: '4', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'editor:paragraph',
+            label: '通常テキスト (段落)',
+            category: 'editorHeading',
+            categoryLabel: '見出し',
+            scope: 'editor',
+            defaultKey: { key: '0', ctrlKey: true, shiftKey: false, altKey: true }
+        },
+
+        // --- リスト・インデント ---
+        {
+            id: 'editor:bulletList',
+            label: '箇条書きリスト',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: '8', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:orderedList',
+            label: '番号付きリスト',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: '7', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:taskList',
+            label: 'チェックリスト',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: '9', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:indent',
+            label: '字下げ (インデント)',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: 'Tab', ctrlKey: false, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:outdent',
+            label: '字上げ (インデント解除)',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: 'Tab', ctrlKey: false, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:alignLeft',
+            label: '左揃え',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: 'l', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:alignCenter',
+            label: '中央揃え',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: 'e', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+        {
+            id: 'editor:alignRight',
+            label: '右揃え',
+            category: 'editorList',
+            categoryLabel: 'リスト・インデント',
+            scope: 'editor',
+            defaultKey: { key: 'r', ctrlKey: true, shiftKey: true, altKey: false }
+        },
+
+        // --- 履歴操作 ---
+        {
+            id: 'editor:undo',
+            label: '元に戻す (Undo)',
+            category: 'editorHistory',
+            categoryLabel: '履歴操作',
+            scope: 'editor',
+            defaultKey: { key: 'z', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'editor:redo',
+            label: 'やり直す (Redo)',
+            category: 'editorHistory',
+            categoryLabel: '履歴操作',
+            scope: 'editor',
+            defaultKey: { key: 'y', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+
+        // --- フローチャート ---
+        {
+            id: 'flowchart:boxSelect',
+            label: '範囲選択・複数選択',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            isMouseModifier: true,
+            fixedSuffix: 'ドラッグ / クリック',
+            defaultKey: { key: '', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'flowchart:toggle',
+            label: 'フローチャート開閉',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'global',
+            defaultKey: { key: 'f', ctrlKey: false, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'flowchart:zoomIn',
+            label: '拡大 (ズームイン)',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: '=', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'flowchart:zoomOut',
+            label: '縮小 (ズームアウト)',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: '-', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'flowchart:fitView',
+            label: '全体表示 (フィット)',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: '0', ctrlKey: true, shiftKey: false, altKey: false }
+        },
+        {
+            id: 'flowchart:modeSelect',
+            label: '選択モード切替',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: '1', ctrlKey: false, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'flowchart:modeConnect',
+            label: '接続モード切替',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: '2', ctrlKey: false, shiftKey: false, altKey: true }
+        },
+        {
+            id: 'flowchart:deleteSelected',
+            label: '選択アイテム削除',
+            category: 'flowchart',
+            categoryLabel: 'フローチャート',
+            scope: 'flowchart',
+            defaultKey: { key: 'Delete', ctrlKey: false, shiftKey: false, altKey: false }
+        }
+    ]
 };

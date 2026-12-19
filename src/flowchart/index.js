@@ -15,3 +15,5 @@ export { GroupManager } from './GroupManager.js';
 export { InlineGroupStrategy } from './InlineGroupStrategy.js';
 export { OverlayGroupStrategy } from './OverlayGroupStrategy.js';
 export { OverlayCanvas } from './OverlayCanvas.js';
+export { AlignmentHelper } from './AlignmentHelper.js';
+

@@ -113,14 +113,6 @@ export class SearchManager {
             });
         }
 
-        // ショートカットキー (Ctrl+F)
-        document.addEventListener('keydown', (e) => {
-            if ((e.ctrlKey || e.metaKey) && e.key === 'f') {
-                e.preventDefault();
-                this.toggleSearchPanel();
-                this.searchInput.focus();
-            }
-        });
     }
 
     // ─────────────── UI状態管理 ───────────────
