@@ -1,0 +1,151 @@
+/* ============================================
+   トースト通知 (画面右上ポップアップ)
+   ============================================ */
+
+.toast-container {
+  position: fixed;
+  top: calc(var(--header-height, 40px) + 12px);
+  right: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  z-index: 2000;
+  pointer-events: none;
+  max-width: 400px;
+}
+
+.toast {
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 240px;
+  max-width: 380px;
+  padding: 10px 14px;
+  background-color: var(--surface-color, #f8f8fa);
+  color: var(--text-color, #2c2c2c);
+  border: 1px solid var(--border-color, #e5e7eb);
+  border-left: 4px solid var(--primary-color, #0d9488);
+  border-radius: 6px;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.12), 0 1px 3px rgba(0, 0, 0, 0.08);
+  font-size: 13.5px;
+  line-height: 1.4;
+  overflow: hidden;
+  animation: toast-slide-in 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transition: max-height 0.2s ease, margin 0.2s ease, padding 0.2s ease;
+}
+
+.toast.hiding {
+  animation: toast-slide-out 0.2s cubic-bezier(0.7, 0, 0.84, 0) forwards;
+}
+
+/* タイプ別スタイル */
+.toast-success {
+  border-left-color: var(--primary-color, #0d9488);
+}
+.toast-success .toast-icon {
+  color: var(--primary-color, #0d9488);
+}
+
+.toast-info {
+  border-left-color: #3b82f6;
+}
+.toast-info .toast-icon {
+  color: #3b82f6;
+}
+
+.toast-warning {
+  border-left-color: #f59e0b;
+}
+.toast-warning .toast-icon {
+  color: #f59e0b;
+}
+
+.toast-error {
+  border-left-color: var(--danger-color, #d22d39);
+}
+.toast-error .toast-icon {
+  color: var(--danger-color, #d22d39);
+}
+
+/* アイコン */
+.toast-icon {
+  width: 20px;
+  height: 20px;
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.toast-icon svg {
+  width: 100%;
+  height: 100%;
+  fill: currentColor;
+}
+
+/* メッセージ本文 */
+.toast-message {
+  flex: 1;
+  word-break: break-word;
+  font-weight: 500;
+  user-select: none;
+}
+
+/* 閉じるボタン */
+.toast-close-btn {
+  background: none;
+  border: none;
+  cursor: pointer;
+  padding: 4px;
+  border-radius: 4px;
+  color: var(--text-muted, #54534f);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-left: 4px;
+  flex-shrink: 0;
+  line-height: 1;
+  transition: background-color 0.15s, color 0.15s;
+}
+
+.toast-close-btn:hover {
+  background-color: var(--surface-hover, #f0f0f2);
+  color: var(--text-color, #2c2c2c);
+}
+
+.toast-close-btn svg {
+  width: 14px;
+  height: 14px;
+  fill: currentColor;
+}
+
+/* アニメーション */
+@keyframes toast-slide-in {
+  from {
+    opacity: 0;
+    transform: translateX(100%);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes toast-slide-out {
+  from {
+    opacity: 1;
+    transform: translateX(0);
+    max-height: 80px;
+  }
+  to {
+    opacity: 0;
+    transform: translateX(100%);
+    max-height: 0;
+    margin-top: 0;
+    margin-bottom: 0;
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+}
+

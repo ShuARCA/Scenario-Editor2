@@ -34,12 +34,40 @@
 .settings-header {
     display: flex;
     justify-content: space-between;
-    padding: 6px 10px 0px 10px;
+    align-items: center;
+    padding: 6px 10px 8px 10px;
+    border-bottom: 1px solid var(--border-color);
+    gap: 8px;
+}
+
+/* PCでは戻るボタンは非表示 */
+.settings-back-btn {
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: transparent;
+    border: none;
+    padding: 6px;
+    border-radius: 4px;
+    color: var(--text-color);
+    cursor: pointer;
+}
+
+.settings-back-btn:hover {
+    background-color: var(--surface-hover);
+}
+
+.settings-header-title {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: 1;
 }
 
 .settings-header h2 {
-    margin: 0 0 8px 0;
+    margin: 0;
     font-size: 18px;
+    font-weight: 600;
     color: var(--text-color);
 }
 
@@ -238,7 +266,23 @@
     color: var(--text-color);
     cursor: pointer;
     font-size: 13px;
-    transition: background-color 0.1s;
+    transition: background-color 0.15s, color 0.15s;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    width: 100%;
+}
+
+.settings-tab-btn-content {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+/* PCでは右矢印は非表示 */
+.settings-tab-arrow {
+    display: none;
 }
 
 .settings-tab-btn:hover {
@@ -370,4 +414,326 @@
     border-radius: 8px;
     margin-left: 20px;
     margin-top: 8px;
+}
+
+/* ============================================
+   ショートカットキー設定タブ
+   ============================================ */
+
+.shortcut-settings-header {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-bottom: 8px;
+}
+
+.shortcut-settings-desc {
+    font-size: 13px;
+    color: var(--text-muted);
+    margin: 0;
+    line-height: 1.5;
+}
+
+.shortcut-conflict-banner {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 10px 14px;
+    background-color: var(--danger-bg, #f6e1e3);
+    border: 1px solid var(--danger-color, #d22d39);
+    border-radius: 6px;
+    color: var(--danger-color, #d22d39);
+    font-size: 13px;
+    font-weight: 500;
+}
+
+.shortcut-categories-container {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+    padding-bottom: 16px;
+}
+
+.shortcut-category-card {
+    background-color: var(--surface-hover);
+    border: 1px solid var(--border-color);
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+.shortcut-category-title {
+    margin: 0;
+    padding: 8px 12px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-color);
+    background-color: color-mix(in srgb, var(--text-color) 4%, transparent);
+    border-bottom: 1px solid var(--border-color);
+    letter-spacing: 0.3px;
+}
+
+.shortcut-table {
+    display: flex;
+    flex-direction: column;
+}
+
+.shortcut-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border-color);
+    transition: background-color 0.15s ease;
+}
+
+.shortcut-row:last-child {
+    border-bottom: none;
+}
+
+.shortcut-row:hover {
+    background-color: color-mix(in srgb, var(--text-color) 3%, transparent);
+}
+
+.shortcut-row.has-conflict {
+    background-color: color-mix(in srgb, var(--danger-color, #d22d39) 8%, transparent);
+    border-left: 3px solid var(--danger-color, #d22d39);
+}
+
+.shortcut-col-info {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    flex: 1;
+    min-width: 0;
+    padding-right: 12px;
+}
+
+.shortcut-label {
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-color);
+}
+
+.shortcut-conflict-msg {
+    font-size: 11px;
+    color: var(--danger-color, #d22d39);
+    font-weight: 600;
+}
+
+.shortcut-col-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+}
+
+/* キー設定バッジボタン */
+.shortcut-key-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 90px;
+    padding: 4px 10px;
+    background-color: var(--surface-color);
+    border: 1px solid var(--border-color);
+    border-radius: 6px;
+    color: var(--text-color);
+    font-size: 12px;
+    font-family: inherit;
+    font-weight: 600;
+    cursor: pointer;
+    box-shadow: 0 1px 2px var(--shadow);
+    transition: all 0.15s ease;
+    user-select: none;
+}
+
+.shortcut-key-btn:hover {
+    border-color: var(--primary-color);
+    color: var(--primary-color);
+    transform: translateY(-1px);
+}
+
+.shortcut-key-btn.recording {
+    background-color: var(--primary-color);
+    color: #ffffff;
+    border-color: var(--primary-color);
+    box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 40%, transparent);
+    animation: pulse-border 1.5s infinite;
+}
+
+@keyframes pulse-border {
+    0%, 100% {
+        box-shadow: 0 0 0 2px color-mix(in srgb, var(--primary-color) 40%, transparent);
+    }
+    50% {
+        box-shadow: 0 0 0 4px color-mix(in srgb, var(--primary-color) 15%, transparent);
+    }
+}
+
+.recording-pulse {
+    font-size: 11px;
+    white-space: nowrap;
+}
+
+/* 個別リセットボタン */
+.shortcut-reset-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 4px;
+    color: var(--text-muted);
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+.shortcut-reset-btn.active:hover {
+    background-color: var(--surface-color);
+    border-color: var(--border-color);
+    color: var(--primary-color);
+    transform: rotate(-45deg);
+}
+
+.shortcut-reset-btn.disabled,
+.shortcut-reset-btn:disabled {
+    opacity: 0.3;
+    cursor: default;
+    pointer-events: none;
+}
+
+
+/* 固定サフィックス表示（ドラッグ/クリックなど） */
+.shortcut-fixed-suffix {
+    font-size: 12px;
+    color: var(--text-muted);
+    user-select: none;
+    white-space: nowrap;
+    font-weight: 500;
+    padding-right: 4px;
+}
+
+/* ============================================
+   レスポンシブスタイル (モバイル / 画面幅 640px 以下)
+   ドリルダウン方式: メニュー一覧 ⇔ 各タブ詳細画面
+   ============================================ */
+
+@media (max-width: 640px) {
+
+    /* モーダル外観を維持（角丸・枠線・影・余白を保持） */
+    .settings-content {
+        width: 100%;
+        max-width: 92%;
+        height: 640px;
+        max-height: 90vh;
+        padding: 12px;
+    }
+
+    .settings-header {
+        padding: 4px 4px 8px 4px;
+    }
+
+    .settings-body-container {
+        margin-top: 8px;
+        margin-bottom: 0;
+        gap: 0;
+    }
+
+    /* --------------------------------------------
+       メニュー状態 (#settings-modal:not(.settings-in-detail))
+       サイドバーを全幅表示、メインエリアおよびフッターは非表示
+       -------------------------------------------- */
+    #settings-modal:not(.settings-in-detail) .settings-sidebar {
+        width: 100%;
+        border-right: none;
+        padding-right: 0;
+        gap: 8px;
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-sidebar-group {
+        gap: 8px;
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-tab-btn {
+        padding: 14px 16px;
+        font-size: 15px;
+        border-radius: 8px;
+        background-color: var(--surface-hover);
+        min-height: 50px;
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-tab-btn:hover {
+        background-color: color-mix(in srgb, var(--primary-color) 12%, var(--surface-hover));
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-tab-arrow {
+        display: block;
+        color: var(--text-muted);
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-main-area {
+        display: none !important;
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-back-btn {
+        display: none !important;
+    }
+
+    #settings-modal:not(.settings-in-detail) .settings-footer {
+        display: none !important;
+    }
+
+    /* --------------------------------------------
+       詳細画面表示状態 (#settings-modal.settings-in-detail)
+       サイドバーを非表示、メインエリア・戻るボタン・フッターを全幅表示
+       -------------------------------------------- */
+    #settings-modal.settings-in-detail .settings-sidebar {
+        display: none !important;
+    }
+
+    #settings-modal.settings-in-detail .settings-main-area {
+        display: flex !important;
+        width: 100%;
+        padding-right: 0;
+    }
+
+    #settings-modal.settings-in-detail .settings-back-btn {
+        display: flex !important;
+    }
+
+    #settings-modal.settings-in-detail .settings-footer {
+        display: flex !important;
+    }
+
+    /* --------------------------------------------
+       コンテンツ内のスマホ向け操作性最適化
+       -------------------------------------------- */
+
+    /* サブグループのマージンを縮小して画面幅を有効活用 */
+    .settings-subgroup {
+        margin-left: 0;
+        padding: 12px;
+    }
+
+    .toggle-description {
+        margin-left: 0;
+        margin-top: 4px;
+    }
+
+    /* ショートカット設定行の折り返し対応 */
+    .shortcut-row {
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 10px 12px;
+    }
+
+    .shortcut-col-actions {
+        width: 100%;
+        justify-content: flex-end;
+    }
 }
